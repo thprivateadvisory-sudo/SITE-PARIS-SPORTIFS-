@@ -418,6 +418,10 @@ document.addEventListener("change",async e=>{
   if(e.target.id==="race"){const id=S.hip.sel=e.target.value;draw();await loadRace(id);if(S.tab==="Hippique")draw()}
   if(e.target.id==="imp"){try{const j=JSON.parse(e.target.value);if(!Array.isArray(j.auto)||!Array.isArray(j.real))throw 0;set("auto",j.auto);set("real",j.real);draw();$("#msg").textContent="Historique restauré."}catch(x){$("#msg").textContent="Sauvegarde non reconnue."}}});
 $("#date").textContent=new Date().toLocaleDateString("fr-FR",{timeZone:"Europe/Paris",weekday:"long",day:"numeric",month:"long"});
+// Recharge Flair quand une nouvelle version est en ligne, jamais pendant une saisie ou un entraînement
+let ver=null;async function fresh(){if(document.hidden||S.tr2||S.run||/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||""))return;
+  try{const r=await fetch(location.pathname,{method:"HEAD",cache:"no-store"}),v=r.ok&&r.headers.get("etag");if(!v)return;if(ver&&v!==ver)location.reload();ver=v}catch(e){}}
+fresh();setInterval(fresh,3e5);document.addEventListener("visibilitychange",()=>setTimeout(fresh,1500));
 draw();wake();all(false);
 </script>
 </body>
