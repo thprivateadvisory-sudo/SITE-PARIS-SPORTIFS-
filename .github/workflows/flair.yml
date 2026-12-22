@@ -1,0 +1,33 @@
+name: Robot Flair
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [bot.mjs, .github/workflows/flair.yml]
+permissions:
+  contents: write
+concurrency:
+  group: flair
+  cancel-in-progress: false
+jobs:
+  robot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reprendre les données
+        run: git clone -q --depth 1 --branch data "https://github.com/$GITHUB_REPOSITORY" data || mkdir -p data
+      - name: Analyser
+        env:
+          ODDS_KEY: ${{ secrets.ODDS_KEY }}
+        run: node bot.mjs
+      - name: Enregistrer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd data && rm -rf .git && git init -q -b data
+          git config user.name "Robot Flair" && git config user.email "robot@users.noreply.github.com"
+          git add -A && git commit -qm "Données Flair"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" data

@@ -164,11 +164,13 @@ function every(){const q=+get("quota",500),n=new Date(),left=new Date(n.getFullY
   return Math.min(12*36e5,Math.max(3e5,6*36e5*(get("cost",6)||1)/day))}
 async function loadFoot(force){
   if(!cfg.fk){S.foot={need:1};return false}
+  if(!S.foot.list&&!S.foot.load){S.foot={load:1};draw()}
+  await server(force);const sv=S.srv,ok=sv&&Date.now()-sv.at<4*36e5,loc=force&&["Foot","Robot"].includes(S.tab);
+  if(ok&&!loc){if(!S.foot.list||sv.at>(S.foot.at||0)){S.foot={list:sv.list,at:sv.at,bad:[]};return true}return false}
   const c=S.foot.list?S.foot:get("footd",null),age=c?Date.now()-c.at:1/0;
   if(c&&(force?age<12e4:age<every())){const nw=!S.foot.list;S.foot=c;return nw}
   if(get("quota",null)!==null&&+get("quota")<8&&get("qm")===new Date().getMonth()){S.foot=c?{...c,bad:["Crédits sports du mois épuisés : dernières cotes connues affichées."]}:{err:"Crédits sports épuisés pour ce mois-ci."};return true}
-  if(!c){S.foot={load:1};draw()}
-  try{
+    try{
     const k="apiKey="+encodeURIComponent(cfg.fk),now=Date.now(),end=now+48*36e5,list=[],bad=[];let cost=0;
     const act=(await api("/odds/sports?"+k)).filter(s=>(LG[s.key]||(s.key.startsWith("tennis_")&&!s.has_outrights))&&!cfg.off.includes(grp(s.key)));
     await pool(act,4,async s=>{const l=s.key;try{
@@ -188,71 +190,65 @@ const sorted=()=>(S.foot.list||[]).filter(m=>m.t>Date.now()&&(S.tab!=="Foot"||!S
 function matchCard(m){
   const e=m.edge&&m.edge[m.bi],tot=m.h+m.a;
   const v=!m.edge?`<p class="tip">Cote Betclic absente : pas de comparaison possible.</p>`:e>.15?`<p class="tip odd"><b>${esc(m.names[m.bi])} à ${nf(m.bet[m.bi])} : écart anormal (${sg(e)}).</b> Cote sans doute périmée, vérifie sur Betclic.</p>`:m.good?`<p class="tip good"><b>${esc(m.names[m.bi])} à ${nf(m.bet[m.bi])} : cote intéressante (${sg(e)}).</b> Probabilité estimée ${pc(m.p[m.bi])}, la cote correspond à ${pc(1/m.bet[m.bi])}. Mise conseillée : ${nf(stake(m))} €.</p>`:e>=.02?`<p class="tip"><b>${esc(m.names[m.bi])} à ${nf(m.bet[m.bi])} : écart trop fragile (${sg(e)}).</b> Les bookmakers ne sont pas assez d'accord, on passe.</p>`:`<p class="tip"><b>Pas de cote intéressante.</b> La moins défavorable : ${esc(m.names[m.bi])} à ${nf(m.bet[m.bi])} (${sg(e)}).</p>`;
-  const f=m.p[m.fi];
+  const f=m.p[m.fi],X=m.ctx,ab=X?[[m.home,X.h],[m.away,X.a]].map(([n,c])=>c&&(c.o?.length||c.b)?`<p class="sm"><b>${esc(n)} :</b> ${[c.b?"a joué la veille":"",c.o?.length?"absents "+esc(c.o.slice(0,6).join(", "))+(c.o.length>6?"…":""):""].filter(Boolean).join(", ")}.</p>`:"").join(""):"";
   return `<article class="card"><div class="row mut"><span>${esc(m.lg)}</span><span>${dh(m.t)}</span></div>
   <div class="tm"><span class="dot">${esc(m.home)}</span><span>${pc(m.p[0])}</span></div><div class="tm"><span class="dot b">${esc(m.away)}</span><span>${pc(m.p[m.p.length-1])}</span></div>
   <div class="bar"><span class="a" style="flex:${m.p[0]}"></span>${m.two?"":`<span class="d" style="flex:${m.p[1]}"></span>`}<span class="b" style="flex:${m.p[m.p.length-1]}"></span></div>${m.two?"":`<div class="mut">Match nul : ${pc(m.p[1])}</div>`}${v}
   <details data-k="m${esc(m.id)}"><summary>Analyse complète</summary><p>${f>=.6?`${esc(m.names[m.fi])} est nettement favori`:f>=.45?`Avantage à ${esc(m.names[m.fi])}, sans certitude`:"Match très ouvert"}.${m.two?"</p>":` Total de buts attendu : ${nf(tot,1)} (${nf(m.h,1)} contre ${nf(m.a,1)}), ${tot>=2.8?"plutôt ouvert":tot<=2.3?"plutôt fermé":"dans la moyenne"}.</p><table><tr><td>Plus de 2,5 buts</td><td>${pc(m.over)}</td></tr><tr><td>Les deux équipes marquent</td><td>${pc(m.btts)}</td></tr>${m.sc.map(s=>`<tr><td>Score ${s[1]}</td><td>${pc(s[0])}</td></tr>`).join("")}</table>`}
   ${m.bet?`<table><tr><th>Betclic</th><th>Cote</th><th>Cote juste</th><th>Écart</th></tr>${m.names.map((n,i)=>`<tr><td>${esc(n)}</td><td>${nf(m.bet[i])}</td><td>${nf(1/m.p[i])}</td><td class="${m.edge[i]>0?"ok":"ko"}">${sg(m.edge[i])}</td></tr>`).join("")}</table>`:""}
-  <p class="mut">Calcul fait sur les cotes de ${m.n} autres bookmakers, marge retirée. ${m.g==="NHL"||m.g==="NBA"?"Prolongation comprise : prends le pari « vainqueur », pas le temps réglementaire. ":""}Blessures et compositions de dernière minute : à vérifier avant le match.</p></details></article>`}
+  ${m.mvb?`<p class="sm ko">Le marché évolue contre ce choix depuis le premier relevé.</p>`:""}${ab}<p class="mut">${m.at?`Cotes relevées à ${hm(m.at)}. `:""}Calcul fait sur les cotes de ${m.n} autres bookmakers, marge retirée. ${m.g==="NHL"||m.g==="NBA"?"Prolongation comprise : prends le pari « vainqueur », pas le temps réglementaire. ":""}Blessures et compositions de dernière minute : à vérifier avant le match.</p></details></article>`}
 
 /* ---------- HIPPIQUE ---------- */
 const arr=c=>(c.ordreArrivee||[]).flat().filter(Number.isFinite);
 const has=(c,t)=>(c.paris||[]).some(p=>[p.typePari,p.codePari].some(x=>x===t||x==="E_"+t));
 function music(s){return[...String(s||"").replace(/\([^)]*\)/g,"").matchAll(/([0-9A-Z])([a-z])/g)].slice(0,6).map(m=>/[1-9]/.test(m[1])?+m[1]:m[1]==="0"?11:12)}
-const FE=["forme récente","taux de victoire","taux de places","gains par course","avis de l'entraîneur","mouvement de cote"];
-const DEF={a:.8,b:[.056,.028,.035,.021,.042,0],f:[.28,.14,.175,.105,.21,0]};
-function feats(ps){
+// Critères : forme, réussite, places, gains, avis, mouvement de cote, jockey, entraîneur, poids, corde, corde sur courte distance,
+// ferrure, recul, âge, gains de l'année, oeillères, forme dans la spécialité, incidents
+const NF=18,DEF={a:.95,b:[.03,.015,.02,.01,.04,0,.05,.04,0,0,0,.03,-.03,0,0,0,.02,-.02],f:[.28,.14,.175,.105,.21,0,.25,.2,0,0,0,.1,-.15,0,.05,0,.1,-.1]};
+const kind=c=>/TROT|ATTELE|MONTE/.test((c.specialite||"")+(c.discipline||""))?"T":/PLAT/.test((c.specialite||"")+(c.discipline||""))?"P":"O";
+const ae=(st,n)=>{const v=st&&st[n];return v?Math.log((v[0]+8)/(v[1]+8)):0};
+const clip=(x,m)=>Math.max(-m,Math.min(m,x));
+function feats(ps,c,st){c=c||{};
   const L=ps.filter(p=>p.statut==="PARTANT").map(p=>{
-    const m=music(p.musique),od=p.dernierRapportDirect?.rapport||p.dernierRapportReference?.rapport||null,ref=p.dernierRapportReference?.rapport,nc=p.nombreCourses||0;
+    const m=music(p.musique),od=p.dernierRapportDirect?.rapport||p.dernierRapportReference?.rapport||null,ref=p.dernierRapportReference?.rapport,nc=p.nombreCourses||0,G=p.gainsParticipant||{};
     let fs=0,fw=0;m.forEach((x,i)=>{const w=.8**i;fs+=w*(x>10?0:(11-x)/10);fw+=w});
-    const x={n:p.numPmu,nom:p.nom,jock:p.driver||"",ent:p.entraineur||"",mus:p.musique||"inédit",m,od,mv:od&&ref?od/ref-1:0,nc,av:p.avisEntraineur,oa:p.ordreArrivee,pl:((p.nombrePlaces||0)+3)/(nc+10)};
-    x.raw=[(fs+.8)/(fw+2),((p.nombreVictoires||0)+1)/(nc+10),x.pl,Math.log1p((p.gainsParticipant?.gainsCarriere||0)/(nc+3))];return x});
+    const lt={ATTELE:"a",MONTE:"m",PLAT:"p",HAIE:"h",STEEPLECHASE:"s",CROSS:"c"}[c.discipline]||"",own=[...String(p.musique||"").replace(/\([^)]*\)/g,"").matchAll(/([0-9A-Z])([a-z])/g)].filter(x=>x[2]===lt).slice(0,5).map(x=>/[1-9]/.test(x[1])?(11-x[1])/10:0);
+    return{n:p.numPmu,nom:p.nom,jock:p.driver||"",ent:p.entraineur||"",mus:p.musique||"inédit",m,od,mv:od&&ref?od/ref-1:0,nc,av:p.avisEntraineur,oa:p.ordreArrivee,pl:((p.nombrePlaces||0)+3)/(nc+10),jx:ae(st?.j,p.driver),tx:ae(st?.t,p.entraineur),d4:/DEFERRE_ANTERIEURS_POSTERIEURS/.test(p.deferre||""),
+      raw:{0:(fs+.8)/(fw+2),1:((p.nombreVictoires||0)+1)/(nc+10),2:((p.nombrePlaces||0)+3)/(nc+10),3:Math.log1p((G.gainsCarriere||0)/(nc+3)),8:p.handicapPoids||null,9:p.placeCorde||null,12:p.handicapDistance||null,13:p.age||null,14:Math.log1p(G.gainsAnneeEnCours||0),16:own.length?(own.reduce((a,b)=>a+b,0)+.8)/(own.length+2):.4,17:m.filter(x=>x===12).length/(m.length+2)},oe:p.oeilleres&&p.oeilleres!=="SANS_OEILLERES"?1:0}});
   if(!L.length)return null;
-  L.forEach(x=>x.z=[]);
-  for(let k=0;k<4;k++){const v=L.map(x=>x.raw[k]),a=v.reduce((s,x)=>s+x,0)/v.length,sd=Math.sqrt(v.reduce((t,x)=>t+(x-a)**2,0)/v.length)||1;L.forEach(x=>x.z.push((x.raw[k]-a)/sd))}
-  L.forEach(x=>{x.z.push(x.av==="POSITIF"?1:x.av==="NEGATIF"?-1:0,Math.max(-1,Math.min(1,Math.log(1+x.mv))));x.s=.4*x.z[0]+.2*x.z[1]+.25*x.z[2]+.15*x.z[3]+.3*x.z[4]});
+  L.forEach(x=>x.z=Array(NF).fill(0));
+  for(const k of [0,1,2,3,8,9,12,13,14,16,17]){const v=L.map(x=>x.raw[k]).filter(x=>x!==null);if(v.length<L.length*.8)continue;const a=v.reduce((s,x)=>s+x,0)/v.length,sd=Math.sqrt(v.reduce((t,x)=>t+(x-a)**2,0)/v.length);if(sd>1e-9)L.forEach(x=>{if(x.raw[k]!==null)x.z[k]=clip((x.raw[k]-a)/sd,3)})}
+  L.forEach(x=>{const z=x.z;z[4]=x.av==="POSITIF"?1:x.av==="NEGATIF"?-1:0;z[5]=clip(Math.log(1+x.mv),1);z[6]=clip(x.jx,1);z[7]=clip(x.tx,1);z[10]=c.distance&&c.distance<1500?z[9]:0;z[11]=x.d4?1:0;z[15]=x.oe;delete x.raw;x.s=dot(DEF.f,z)});
   return L}
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
 function soft(v){const m=Math.max(...v),e=v.map(x=>Math.exp(x-m)),t=e.reduce((a,b)=>a+b,0);return e.map(x=>x/t)}
-function analyseRace(ps){
-  const L=feats(ps);if(!L)return null;const M=get("model",null)||DEF,odds=L.filter(x=>x.od).length>=L.length*.8;
+function rankRace(ps,c,M){
+  const L=feats(ps,c,M&&{j:M.j,t:M.t});if(!L)return null;const W=M?.ty?.[kind(c||{})]||DEF,odds=L.filter(x=>x.od).length>=L.length*.8;
   if(odds){const t=L.reduce((s,x)=>s+1/(x.od||80),0);L.forEach(x=>x.pm=1/(x.od||80)/t)}
-  soft(L.map(x=>odds?M.a*Math.log(x.pm)+dot(M.b,x.z):dot(M.f,x.z))).forEach((p,i)=>L[i].p=p);
+  soft(L.map(x=>odds?W.a*Math.log(x.pm)+dot(W.b,x.z):dot(W.f,x.z))).forEach((p,i)=>L[i].p=p);
   L.sort((a,b)=>b.p-a.p);
   const byF=[...L].sort((a,b)=>b.s-a.s);L.forEach((x,i)=>{x.r=i+1;x.fr=byF.indexOf(x)+1});
   const top=L.slice(0,7),out=L.slice(5).filter(x=>x.od>=12).sort((a,b)=>a.fr-b.fr)[0];
   if(out&&out.fr<=L.length/2&&!top.includes(out))top.push(out);else if(L[7])top.push(L[7]);
-  return{L,odds,top,out:out&&out.fr<=L.length/2?out.n:null}}
-/* ---------- APPRENTISSAGE : une course = [jour, [[cote, z1..z6, arrivée], ...]] ---------- */
-const lp=R=>{const t=R.reduce((s,h)=>s+1/h[0],0);return R.map(h=>Math.log(1/h[0]/t))};
-function fitW(D,useM){ // logit conditionnel sur le gagnant, avec rappel vers les réglages de départ
-  const p0=useM?[1,0,0,0,0,0,0]:[0,...DEF.f],w=[...p0],X=D.map(([,R])=>{const l=lp(R);return{x:R.map((h,i)=>[l[i],...h.slice(1,7)]),y:R.findIndex(h=>h[7]===1)}}).filter(r=>r.y>=0),lam=8;
-  for(let it=0;it<400;it++){const g=w.map((v,k)=>-lam*(v-p0[k]));for(const r of X){const p=soft(r.x.map(v=>dot(w,v)));for(let k=0;k<7;k++){let e=0;r.x.forEach((v,i)=>e+=p[i]*v[k]);g[k]+=r.x[r.y][k]-e}}
-    const st=.6/(X.length+lam)/(1+it/150);for(let k=useM?0:1;k<7;k++)w[k]+=st*g[k]}
-  return w}
-function evalW(D,w){let ll=0,n=0,t1=0,roi=0,t3=0,fv=0,q=0,nv=0,rv=0;for(const[,R]of D){const y=R.findIndex(h=>h[7]===1);if(y<0)continue;const l=lp(R),p=soft(R.map((h,i)=>dot(w,[l[i],...h.slice(1,7)]))),o=p.map((_,i)=>i).sort((a,b)=>p[b]-p[a]);n++;ll-=Math.log(p[y]);
-    if(o[0]===y){t1++;roi+=R[y][0]}if(o.slice(0,3).includes(y))t3++;if(l.indexOf(Math.max(...l))===y)fv++;q+=o.slice(0,5).filter(i=>R[i][7]>=1&&R[i][7]<=5).length;
-    p.forEach((x,i)=>{if(x*R[i][0]>1.1&&R[i][0]<=20){nv++;if(i===y)rv+=R[i][0]}})}
-  return{n,ll:ll/n,t1:t1/n,t3:t3/n,fv:fv/n,q:q/n,roi:roi/n-1,nv,rv:nv?rv/nv-1:0}}
-function learn(){const D=get("hist",[]).sort((a,b)=>a[0]-b[0]);if(D.length<60)return;
-  const c=Math.floor(D.length*.7),tr=D.slice(0,c),te=D.slice(c),w=fitW(tr,true),mk=evalW(te,[1,0,0,0,0,0,0]),md=evalW(te,w),win=md.ll<mk.ll-.002;
-  const W=win?fitW(D,true):[1,0,0,0,0,0,0],f=fitW(D,false);
-  set("model",{a:W[0],b:W.slice(1),f:f.slice(1),win,test:win?md:mk,mk,n:D.length,at:Date.now()})}
+  return{L,odds,top,win:!!W.win,out:out&&out.fr<=L.length/2?out.n:null}}
+/*</HIP>*/
+const analyseRace=(ps,c)=>rankRace(ps,c,S.model);
 async function pool(A,n,fn){let i=0;await Promise.all([...Array(n)].map(async()=>{while(i<A.length){const x=A[i++];await fn(x)}}))}
-async function gather(days,cb){const H=get("hist",[]),done=get("hdays",[]);let k=0;
-  await pool(days.filter(d=>!done.includes(pdate(d))),2,async d=>{const ds=pdate(d);try{
-    const j=await api("/pmu/"+ds),rs=j.programme.reunions||[],r=rs.find(r=>(r.courses||[]).some(c=>has(c,"QUINTE_PLUS")));
-    if(r)await pool(r.courses,3,async c=>{try{const P=(await api(`/pmu/${ds}/R${c.numReunion||r.numOfficiel}/C${c.numOrdre}/participants`)).participants||[],L=feats(P);
-      if(L&&L.length>=5&&L.every(x=>x.od)&&L.filter(x=>x.oa===1).length===1)H.push([+c.heureDepart,L.map(x=>[x.od,...x.z.map(v=>+v.toFixed(2)),x.oa||0])])}catch(e){}});
-    done.push(ds)}catch(e){}cb&&cb(++k)});
-  H.sort((a,b)=>a[0]-b[0]);set("hist",H.slice(-600));set("hdays",done);learn()}
-async function train(){if(S.tr2)return;const n0=get("hdays",[]).length,now=Date.now(),done=get("hdays",[]),days=[];for(let i=1;days.length<14&&i<=75;i++){const d=now-i*864e5;if(!done.includes(pdate(d)))days.push(d)}
-  S.tr2="Préparation…";draw();await gather(days,k=>{S.tr2=`Jour ${k} sur ${days.length}`;const e=$("#prog");if(e)e.textContent=S.tr2});
-  S.tr2=null;S.trErr=get("hdays",[]).length===n0?"Aucune archive reçue. Vérifie ta connexion puis réessaie.":"";if(S.hip.sel){await Promise.all([...new Set([S.hip.q,S.hip.sel])].filter(Boolean).map(loadRace))}draw()}
-function engine(){const M=get("model",null),t=M?.test;return `<h2>Moteur hippique</h2><div class="card">${M?`<h3>${M.n} courses étudiées</h3><p>${M.win?"La forme et l'entraîneur améliorent la prévision par rapport aux cotes seules. Le moteur utilise les deux.":"Sur ces courses, rien ne bat les cotes du marché. Le moteur suit donc le marché, c'est le plus fiable."}</p>
-  <table><tr><td>Courses de contrôle, jamais vues avant</td><td>${t.n}</td></tr><tr><td>Premier choix gagnant</td><td>${pc(t.t1)}</td></tr><tr><td>Gagnant dans les 3 premiers choix</td><td>${pc(t.t3)}</td></tr><tr><td>Chevaux du top 5 trouvés</td><td>${nf(t.q,1)} sur 5</td></tr><tr><td>ROI du premier choix</td><td class="${t.roi>0?"ok":"ko"}">${sg(t.roi)}</td></tr></table><p class="mut">Calculé avec les cotes finales, donc légèrement optimiste.</p>`:`<h3>Pas encore entraîné</h3><p>Il étudie les courses passées, règle ses critères, puis se teste sur des courses qu'il n'a jamais vues.</p>`}
-  <button class="btn" id="train" ${S.tr2?"disabled":""}><span id="prog">${S.tr2||(M?"Étudier 14 jours de plus":"Entraîner le moteur")}</span></button>${S.trErr?`<p class="ko">${S.trErr}</p>`:""}<p class="mut">Une à deux minutes, en Wi-Fi de préférence.</p></div>`}
+/* ---------- ROBOT SERVEUR : lit ce que le robot GitHub calcule jour et nuit ---------- */
+const RAW="https://raw.githubusercontent.com/thprivateadvisory-sudo/SITE-PARIS-SPORTIFS-/data/";
+async function unseal(o,k){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(k)),key=await crypto.subtle.importKey("raw",h,"AES-GCM",false,["decrypt"]),b=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b(o.iv)},key,b(o.d))))}
+function mergeJ(A){if(!A?.length)return;const J=get("auto",[]);let ch=0;for(const j of A){const i=J.findIndex(x=>x.id===j.id);if(i<0){J.push(j);ch=1}else if(j.r!==undefined&&J[i].r!==j.r||j.pl&&J[i].pl!==j.pl){J[i]={...J[i],...j};ch=1}}if(ch)set("auto",J)}
+async function server(force){if(S.sb)return S.sb;if(!force&&Date.now()-(S.sat||0)<18e4)return;S.sat=Date.now();
+  return S.sb=(async()=>{const g=async n=>{try{const r=await fetch(RAW+n,{cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}};
+    const[h,m]=await Promise.all([g("hip.json"),S.model&&!force?null:g("model.json")]);if(m){S.model=m;set("srvm",m)}if(h){S.srvh=h;mergeJ(h.J)}
+    if(cfg.fk){const e=await g("sports.json");if(e)try{const d=await unseal(e,cfg.fk);S.srv=d;S.kbad=false;mergeJ(d.J);if(d.q!==null&&d.q!==undefined&&d.at>(S.foot.at||0))set("quota",d.q)}catch(x){S.kbad=true}else S.srv=null}
+  })().finally(()=>S.sb=null)}
+S.model=get("srvm",null);["hist","hdays","model"].forEach(k=>{try{localStorage.removeItem("tdm_"+k)}catch(e){}});
+function engine(){const M=S.model,nm={P:"Plat",T:"Trot",O:"Obstacle"},h=S.srvh,ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<60?m+" min":m<2880?Math.round(m/60)+" h":Math.round(m/1440)+" jours"};
+  return `<h2>Robot jour et nuit</h2><div class="card">${h?`<p><b class="${Date.now()-h.at<3*36e5?"ok":"ko"}">${Date.now()-h.at<3*36e5?"Actif":"En retard"}</b>, dernier passage il y a ${ago(h.at)}.</p>`:`<p><b>Pas encore démarré.</b></p>`}<p>${S.srv?`Sports : ${S.srv.list.length} matchs suivis, dernier relevé il y a ${ago(S.srv.at)}.`:S.kbad?`<span class="ko">Sports : la clé de GitHub n'est pas la même que celle de Flair.</span>`:`<span class="warn">Sports : en attente de ta clé sur GitHub.</span>`}</p></div>
+  <h2>Moteur hippique</h2><div class="card">${M?`<h3>${nf(M.n,0)} courses étudiées, ${M.days} jours</h3>${["P","T","O"].filter(k=>M.ty[k]?.test).map(k=>{const w=M.ty[k],t=w.test;return `<details data-k="mo${k}"><summary>${nm[k]} : ${w.win?"bat les cotes":"suit les cotes"}</summary><table><tr><td>Courses de contrôle</td><td>${t.n}</td></tr><tr><td>Premier choix gagnant</td><td>${pc(t.t1)}</td></tr><tr><td>Favori du PMU gagnant</td><td>${pc(t.fv)}</td></tr><tr><td>Gagnant dans mes 3 premiers</td><td>${pc(t.t3)}</td></tr><tr><td>Chevaux du top 5 trouvés</td><td>${nf(t.q,1)} sur 5</td></tr><tr><td>ROI du premier choix</td><td class="${t.roi>0?"ok":"ko"}">${sg(t.roi)}</td></tr>${t.nv?`<tr><td>ROI des chevaux sous-estimés (${t.nv})</td><td class="${t.rv>0?"ok":"ko"}">${sg(t.rv)}</td></tr>`:""}</table></details>`}).join("")}<p class="mut">Contrôle fait sur des courses jamais vues, aux cotes finales. Le moteur garde ses critères seulement s'ils battent les cotes.</p>`:`<p>Le robot étudie les archives. Résultats bientôt.</p>`}</div>`}
+
 function unord(ps){let t=0;const rec=(left,rem,p)=>{if(!left.length){t+=p;return}left.forEach((x,i)=>rec(left.filter((_,j)=>j!==i),rem-x,p*x/rem))};rec(ps,1,1);return t}
 function why(x,N){const a=[],b=[],l3=x.m.filter(v=>v<=3).length,dis=x.m.filter(v=>v===12).length,z0=x.m.filter(v=>v===11).length;
   if(l3>=2)a.push(`${l3} fois dans les 3 premiers sur ses ${x.m.length} dernières courses`);
@@ -260,6 +256,7 @@ function why(x,N){const a=[],b=[],l3=x.m.filter(v=>v<=3).length,dis=x.m.filter(v
   if(x.nc>=8&&x.pl>.5)a.push(`placé dans plus d'une course sur deux`);
   if(x.mv<=-.15)a.push(`joué : sa cote baisse de ${pc(-x.mv)}`);
   if(x.av==="POSITIF")a.push("avis positif de l'entraîneur");
+  if(x.jx>.15)a.push("jockey qui gagne plus que ses cotes");if(x.tx>.15)a.push("entraîneur en réussite");if(x.d4)a.push("déferré des quatre pieds");if(x.jx<-.2)b.push("jockey en manque de réussite");if(x.tx<-.2)b.push("entraîneur en manque de réussite");
   if(x.fr<=3)a.push(`${x.fr}${x.fr===1?"er":"e"} sur la forme et la régularité`);
   if(dis)b.push(`${dis} disqualification${dis>1?"s":""} ou arrêt${dis>1?"s":""} récemment`);
   if(z0>=3)b.push(`${z0} fois au-delà de la 10e place récemment`);
@@ -282,8 +279,8 @@ async function loadHip(){
   }catch(e){S.hip=old?{...old,at:Date.now()}:{err:e.message}}
 }
 const course=id=>S.hip.cs?.find(c=>c.R+"-"+c.C===id);
-async function loadRace(id){const c=course(id);if(!c)return;
-  try{const j=await api(`/pmu/${S.hip.d}/R${c.R}/C${c.C}/participants`);const a=analyseRace(j.participants||[]);if(!a)throw Error("Partants pas encore publiés.");S.hip.an[id]=a;
+async function loadRace(id){const c=course(id);if(!c)return;if(!S.model)await server();
+  try{const j=await api(`/pmu/${S.hip.d}/R${c.R}/C${c.C}/participants`);const a=analyseRace(j.participants||[],c);if(!a)throw Error("Partants pas encore publiés.");S.hip.an[id]=a;
     if(id===S.hip.q&&a.odds&&Date.now()<c.heureDepart){const J=get("auto",[]).filter(x=>x.id!==S.hip.d+id);J.push({id:S.hip.d+id,k:"hip",d:S.hip.d,R:c.R,C:c.C,t:c.heureDepart,lab:c.libelle,pick:a.top[0].n+" "+a.top[0].nom,n:a.top[0].n,sel:a.top.map(x=>x.n),c:a.top[0].od});set("auto",J)}
   }catch(e){S.hip.an[id]={err:e.message}}}
 const low=t=>String(t||"").toLowerCase();
@@ -300,7 +297,7 @@ function raceView(id){const c=course(id),a=S.hip.an?.[id];if(!c)return"";
     ${st}${a.odds?"":`<p class="note"><b>Classement provisoire.</b> Les cotes ne sont pas ouvertes : il repose sur la forme seule. Actualise 30 minutes avant le départ.</p>`}</article>`;
   h+=`<div class="card"><h3>${esc(lec[0].toUpperCase()+lec.slice(1))}</h3>${until(c.heureDepart)?`<p class="mut">${until(c.heureDepart)}</p>`:""}${t?`<p class="mut">Chance estimée dans le désordre : tiercé 1 sur ${nf(1/unord(T.slice(0,3).map(x=>x.p)),0)}${q?`, quinté 1 sur ${nf(1/unord(T.slice(0,5).map(x=>x.p)),0)}`:""}.</p><p><b>Mise conseillée : 0 €.</b> Sur ces paris, la part gardée par le PMU est trop lourde pour espérer gagner dans la durée.</p>`:""}</div>`;
   h+=`<h2>Cheval par cheval</h2><div class="list">${T.map((x,i)=>{const w=why(x,a.L.length);return `<details data-k="h${id}-${x.n}" id="h${x.n}"><summary><span class="no ${i<3?"t":""}">${x.n}</span><span style="min-width:0"><span class="nm">${esc(low(x.nom))}</span><span class="pb" style="display:block"><i style="width:${Math.max(3,x.p/T[0].p*100)}%"></i></span></span><b class="r">${pc(x.p)}</b></summary><div class="in">${x.n===a.out?`<p><b>Outsider à surveiller</b></p>`:""}${w.a.length?`<p class="ok"><b>Pour :</b> ${esc(w.a.join(", "))}.</p>`:""}${w.b.length?`<p class="ko"><b>Contre :</b> ${esc(w.b.join(", "))}.</p>`:""}${!w.a.length&&!w.b.length?`<p>Profil moyen, sans signal marqué.</p>`:""}<p class="mut">${x.od?`Cote ${nf(x.od,1)}. `:""}Musique ${esc(x.mus)}. ${esc(x.jock)}, entraîneur ${esc(x.ent)}.</p></div></details>`}).join("")}</div>
-  <div class="list"><details data-k="all${id}"><summary style="display:flex;color:var(--blue)">Tous les partants</summary><table><tr><th>Cheval</th><th>Cote</th><th>Forme</th><th>Gagnant</th></tr>${a.L.map(x=>`<tr><td>${x.n} ${esc(low(x.nom))}</td><td>${x.od?nf(x.od,1):"-"}</td><td>${x.fr}e</td><td>${pc(x.p,1)}</td></tr>`).join("")}</table><p class="mut">Le calcul s'appuie sur les cotes, la musique, la régularité, les gains et l'avis de l'entraîneur. Il ne tient pas compte du terrain, du parcours ni de la ferrure.</p></details></div>`;
+  <div class="list"><details data-k="all${id}"><summary style="display:flex;color:var(--blue)">Tous les partants</summary><table><tr><th>Cheval</th><th>Cote</th><th>Forme</th><th>Gagnant</th></tr>${a.L.map(x=>`<tr><td>${x.n} ${esc(low(x.nom))}</td><td>${x.od?nf(x.od,1):"-"}</td><td>${x.fr}e</td><td>${pc(x.p,1)}</td></tr>`).join("")}</table><p class="mut">Le calcul utilise les cotes, la forme, la régularité, les gains, le jockey, l'entraîneur, le poids, la corde, la ferrure et le recul. L'état du terrain n'est pas pris en compte.</p></details></div>`;
   return h}
 
 /* ---------- TRADING ---------- */
@@ -355,7 +352,7 @@ async function settle(){
   const J=get("auto",[]),now=Date.now(),wait=J.filter(j=>j.r===undefined&&now>j.t+(j.k==="tr"?6e5:3*36e5));if(!wait.length)return;
   for(const sp of new Set(wait.filter(j=>j.k==="foot").map(j=>j.sport))){
     const W=wait.filter(j=>j.sport===sp);W.filter(j=>now-j.t>3*864e5).forEach(j=>j.r=null);
-    const L=get("sat",{});if(!cfg.fk||W.every(j=>j.r===null)||now-(L[sp]||0)<2*36e5)continue;L[sp]=now;set("sat",L);
+    const L=get("sat",{});if(!cfg.fk||(S.srv&&now-S.srv.at<4*36e5)||W.every(j=>j.r===null)||now-(L[sp]||0)<2*36e5)continue;L[sp]=now;set("sat",L);
     try{const s=await api(`/odds/sports/${sp}/scores?apiKey=${encodeURIComponent(cfg.fk)}&daysFrom=3`);
       W.forEach(j=>{const e=s.find(x=>x.id===j.id);if(!e?.completed||!e.scores)return;const q=n=>+e.scores.find(x=>x.name===n)?.score,h=q(j.home),a=q(j.away);if(isNaN(h+a))return;j.res=h+"-"+a;j.r=j.two&&h===a?0:(h>a?0:h===a?1:j.two?1:2)===j.o?j.c-1:-1})}catch(e){}}
   for(const sy of new Set(wait.filter(j=>j.k==="tr").map(j=>j.sy)))if(cfg.tk)try{
@@ -370,11 +367,11 @@ async function settle(){
   set("auto",J)}
 function suivi(){
   const J=get("auto",[]),R=get("real",[]),N={foot:"Sports",hip:"Hippique",tr:"Trading"},B={foot:cfg.bf,hip:cfg.bh,tr:cfg.bt};
-  const au=k=>{const d=J.filter(j=>j.k===k&&typeof j.r==="number"),g=d.reduce((s,j)=>s+j.r,0);return d.length?`<tr><td>${N[k]}</td><td>${d.length}</td><td>${d.filter(j=>j.r>0).length}</td><td class="${g>=0?"ok":"ko"}">${sg(g/d.length)}</td></tr>`:`<tr><td>${N[k]}</td><td>0</td><td>-</td><td>-</td></tr>`};
+  N.hipv="Chevaux sous-estimés";const au=k=>{const d=J.filter(j=>j.k===k&&typeof j.r==="number"),g=d.reduce((s,j)=>s+j.r,0);return d.length?`<tr><td>${N[k]}</td><td>${d.length}</td><td>${d.filter(j=>j.r>0).length}</td><td class="${g>=0?"ok":"ko"}">${sg(g/d.length)}</td></tr>`:`<tr><td>${N[k]}</td><td>0</td><td>-</td><td>-</td></tr>`};
   const hp=J.filter(j=>j.k==="hip"&&j.q!==undefined);
-  const G=gate();let h=`<section>${bankView()}${engine()}<h2>Résultats de l'analyse</h2><div class="card"><p class="mut">Test sans argent, 1 € fictif par sélection : sports, les cotes intéressantes ; hippique, le premier cheval du Quinté+ en simple gagnant ; trading, les trades testés depuis le Robot, rapportés au risque.</p><table><tr><th></th><th>Terminés</th><th>Gagnés</th><th>ROI</th></tr>${au("foot")}${au("hip")}${au("tr")}</table>${hp.length?`<p class="sm">Quinté+ : en moyenne ${nf(hp.reduce((s,j)=>s+j.q,0)/hp.length,1)} chevaux trouvés sur 5. Tiercé désordre trouvé ${hp.filter(j=>j.t3).length} fois sur ${hp.length}.</p>`:""}${G.cv?`<p class="sm">Avance moyenne sur le marché : ${sg(G.clv)} (${G.cv} sélections). Si elle reste positive, c'est le meilleur signe que le moteur est bon.</p>`:""}<p class="sm warn">Sous 100 à 200 sélections, le ROI ne prouve rien.</p>
+  const G=gate();let h=`<section>${bankView()}${engine()}<h2>Résultats de l'analyse</h2><div class="card"><p class="mut">Test sans argent, 1 € fictif par sélection : sports, les cotes intéressantes ; hippique, le premier cheval du Quinté+ en simple gagnant ; trading, les trades testés depuis le Robot, rapportés au risque.</p><table><tr><th></th><th>Terminés</th><th>Gagnés</th><th>ROI</th></tr>${au("foot")}${au("hip")}${au("hipv")}${au("tr")}</table>${hp.length?`<p class="sm">Quinté+ : en moyenne ${nf(hp.reduce((s,j)=>s+j.q,0)/hp.length,1)} chevaux trouvés sur 5. Tiercé désordre trouvé ${hp.filter(j=>j.t3).length} fois sur ${hp.length}.</p>`:""}${G.cv?`<p class="sm">Avance moyenne sur le marché : ${sg(G.clv)} (${G.cv} sélections). Si elle reste positive, c'est le meilleur signe que le moteur est bon.</p>`:""}<p class="sm warn">Sous 100 à 200 sélections, le ROI ne prouve rien.</p>
   ${J.length?`<details data-k="histo"><summary>Historique (${J.length})</summary><table>${[...J].sort((a,b)=>b.t-a.t).slice(0,60).map(j=>`<tr><td>${esc(j.lab)}<br><span class="mut">${esc(j.pick)}${j.k==="tr"?"":" à "+nf(j.c)}</span></td><td>${j.r===undefined?"En attente":j.r===null?"Non vérifié":`<span class="${j.r>0?"ok":"ko"}">${esc(j.res||"")}<br>${j.r>0?"+":""}${nf(j.r)}</span>`}</td></tr>`).join("")}</table></details>`:""}</div>`;
-  h+=`<h2>Enregistrer un résultat réel</h2><div class="card">${Object.keys(N).map(k=>{const x=R.filter(r=>r.k===k),g=x.reduce((s,r)=>s+r.g-r.m,0),m=x.reduce((s,r)=>s+r.m,0),stop=-g>=B[k];return `<div class="row"><span>${N[k]}</span><b class="${g<0?"ko":"ok"}">${g>0?"+":""}${nf(g)} €${k!=="tr"&&m?" ("+sg(g/m)+")":""}</b></div>${stop?`<p class="ko"><b>Limite de perte de ${nf(B[k],0)} € atteinte : on arrête cette activité.</b></p>`:`<p class="mut">Perte maximale fixée : ${nf(B[k],0)} €</p>`}`}).join("")}
+  h+=`<h2>Enregistrer un résultat réel</h2><div class="card">${["foot","hip","tr"].map(k=>{const x=R.filter(r=>r.k===k),g=x.reduce((s,r)=>s+r.g-r.m,0),m=x.reduce((s,r)=>s+r.m,0),stop=-g>=B[k];return `<div class="row"><span>${N[k]}</span><b class="${g<0?"ko":"ok"}">${g>0?"+":""}${nf(g)} €${k!=="tr"&&m?" ("+sg(g/m)+")":""}</b></div>${stop?`<p class="ko"><b>Limite de perte de ${nf(B[k],0)} € atteinte : on arrête cette activité.</b></p>`:`<p class="mut">Perte maximale fixée : ${nf(B[k],0)} €</p>`}`}).join("")}
   <details data-k="ajout"><summary>Ajouter un résultat</summary><form id="add"><label>Activité<select name="k"><option value="foot">Sports</option><option value="hip">Hippique</option><option value="tr">Trading</option></select></label><div class="g2"><label>Mise, ou perte en trading (€)<input name="m" inputmode="decimal" required></label><label>Récupéré, ou gain en trading (€)<input name="g" inputmode="decimal" value="0" required></label></div><button class="btn">Enregistrer</button></form></details>${R.length?`<button class="btn alt" id="undo">Supprimer le dernier</button>`:""}</div>`;
   h+=`<h2 id="reg">Réglages</h2><form class="card" id="cfg"><label>Clé sports (the-odds-api.com)<input name="fk" type="password" autocomplete="off" value="${esc(cfg.fk)}"></label><label>Clé trading (twelvedata.com)<input name="tk" type="password" autocomplete="off" value="${esc(cfg.tk)}"></label><p class="mut">Les clés sont enregistrées dans ce navigateur. L'hippique n'en demande pas.${get("quota",null)!==null?" Crédits sports restants ce mois-ci : "+esc(get("quota"))+".":""}</p>
   <div class="g2"><label>Bankroll de départ, paris (€)<input name="br" inputmode="decimal" value="${cfg.br}"></label><label>Capital de départ, trading (€)<input name="cap" inputmode="decimal" value="${cfg.cap}"></label><label>Risque par trade (%)<input name="risk" inputmode="decimal" value="${cfg.risk}"></label><label>Perte max sports (€)<input name="bf" inputmode="decimal" value="${cfg.bf}"></label><label>Perte max hippique (€)<input name="bh" inputmode="decimal" value="${cfg.bh}"></label><label>Perte max trading (€)<input name="bt" inputmode="decimal" value="${cfg.bt}"></label></div><fieldset><legend>Sports suivis</legend>${GR.map(g=>`<label class="ck"><input type="checkbox" name="g_${g}" ${cfg.off.includes(g)?"":"checked"}>${g}</label>`).join("")}</fieldset><label class="ck"><input type="checkbox" name="wl" ${cfg.wl?"checked":""}>Garder l'écran allumé quand Flair est ouvert</label><button class="btn">Enregistrer les réglages</button></form>
@@ -412,7 +409,9 @@ function sportVerdict(b){const m=b.m,i=b.pick,special=typeof i==="string",p=i===
     sd=special?.03:(m.sd?.[i]??.02),c=b.odd||(!special&&m.bet?m.bet[i]:null),min=1.02/Math.max(.01,p-sd),g=gate(),o={t:lab+(c?" à "+nf(c):""),sub:`${m.home} - ${m.away}, ${m.lg}, ${dh(m.t)}`,why:[],m,i,c,p,special};
   o.why.push(`Chances estimées : ${pc(p)}, d'après ${m.n} bookmakers comparés.`);
   if(!c){o.v="Il manque la cote";o.k="q";o.why.push(`Donne-moi la cote. Il faut au moins ${nf(min)} pour que ce soit intéressant.`);return o}
-  const e=c*p-1;o.e=e;o.why.push(`La cote ${nf(c)} demande ${pc(1/c)} de réussite pour être à l'équilibre.`);
+  const X=m.ctx,cx=X&&(i===0?X.h:i===m.p.length-1?X.a:null);if(cx?.o?.length)o.why.push(`Absents : ${cx.o.slice(0,5).join(", ")}. Les cotes en tiennent déjà compte.`);if(cx?.b)o.why.push("Cette équipe a joué la veille.");
+  if(!b.odd&&m.at&&Date.now()-m.at>2*36e5)o.why.push(`Cote relevée à ${hm(m.at)} : vérifie-la sur Betclic avant.`);
+  const e=c*p-1;o.e=e;if(m.mvb&&i===m.bi){o.v="Non";o.k="n";o.why.push("Le marché évolue contre ce choix, l'avantage disparaît.");return o}o.why.push(`La cote ${nf(c)} demande ${pc(1/c)} de réussite pour être à l'équilibre.`);
   if(e>.15){o.v="Non";o.k="n";o.why.push(`L'écart (${sg(e)}) est trop beau : cote périmée, info de dernière minute ou erreur. Vérifie avant tout.`)}
   else if(c*(p-sd)-1<.02||c>4.5){o.v="Non";o.k="n";o.why.push(c>4.5?"Cote trop haute : la moindre erreur d'estimation coûte cher.":`${e<0?`En moyenne tu perds ${nf(-e*10)} € pour 10 € joués`:"L'avantage est trop mince pour être sûr"}. Il faudrait au moins ${nf(min)}.`)}
   else if(!g.ok){o.v="Non, pas avec de l'argent";o.k="n";o.add=!special;o.why.push(`La cote est bonne (${sg(e)}), mais ${g.why[0].toLowerCase()+g.why.slice(1)} Suis ce pari sans miser.`)}
@@ -454,7 +453,7 @@ async function answer(raw){const q=nz(raw);
   if(cfg.fk&&!S.foot.list)await loadFoot(false);
   const sy=/eur.?usd|euro.?dollar/.test(q)?"EUR/USD":/gbp|livre.?(dollar|sterling)|\bcable\b/.test(q)?"GBP/USD":/jpy|\byen\b/.test(q)?"USD/JPY":/xau|\bgold\b|(^|\W)l or\b|\bor\b/.test(q)?"XAU/USD":/btc|bitcoin/.test(q)?"BTC/USD":null;
   if(sy)return[await tradeVerdict(q,sy)];
-  const horse=/quinte|tierce|quarte|cheval|pmu|hippique|course|\br\s?\d+\s?c\s?\d+|couple|2 sur 4/.test(q)||Object.values(S.hip.an||{}).some(a=>a.L?.some(h=>nz(h.nom).length>3&&word(q,nz(h.nom))));
+  const horse=/^\W*(et )?le \d{1,2}\W*$|quinte|tierce|quarte|cheval|pmu|hippique|course|\br\s?\d+\s?c\s?\d+|couple|2 sur 4/.test(q)||Object.values(S.hip.an||{}).some(a=>a.L?.some(h=>nz(h.nom).length>3&&word(q,nz(h.nom))));
   if(horse&&!/ ou /.test(q))return[await horseVerdict(q)];
   if(!cfg.fk)return[{v:"Il manque la clé sports",k:"q",why:["Ajoute-la dans Suivi, partie Réglages."]}];
   const bets=[];let prev=null;for(const part of q.split(/\s+(?:ou|et)\s+|\s*\+\s*/)){const b=readBet(part);if(b.m){bets.push(b);prev=b}else if(horse&&/\d|quinte|tierce/.test(part))bets.push({h:part});else if(prev&&/\bnul\b/.test(part)&&!prev.m.two)bets.push({...prev,pick:1,odd:b.odd})}
@@ -494,7 +493,7 @@ async function go(t){const up=()=>{S.tab=t;draw();scrollTo(0,0)};document.docume
   if(document.startViewTransition&&t!==S.tab&&!matchMedia("(prefers-reduced-motion:reduce)").matches){try{await document.startViewTransition(up).updateCallbackDone}catch(e){up()}}else up();S.cx=0;if(t==="Trading"){await loadTr();if(S.tab===t)draw()}else unstream()}
 const calm=()=>!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||"")&&S.tab!=="Suivi"&&S.tab!=="Trading";
 const mark=()=>{S.last=Date.now();$("#st").textContent="Analyse active, "+hm(S.last)};
-async function all(force){await Promise.all([loadFoot(force).then(()=>S.tab!=="Suivi"&&S.tab!=="Trading"&&draw()),loadHip().then(()=>S.tab!=="Suivi"&&S.tab!=="Trading"&&draw()),S.tab==="Trading"?loadTr(true).then(draw):0]);mark();await settle();S.set=Date.now();const y=Date.now()-864e5;if(get("model",null)&&!S.tr2&&!get("hdays",[]).includes(pdate(y)))await gather([y]);if(S.tab==="Suivi"&&!document.activeElement?.closest("form"))draw()}
+async function all(force){await Promise.all([loadFoot(force).then(()=>S.tab!=="Suivi"&&S.tab!=="Trading"&&draw()),loadHip().then(()=>S.tab!=="Suivi"&&S.tab!=="Trading"&&draw()),S.tab==="Trading"?loadTr(true).then(draw):0]);mark();await settle();S.set=Date.now();if(S.tab==="Suivi"&&!document.activeElement?.closest("form"))draw()}
 // Boucle continue tant que Flair est à l'écran
 async function loop(){if(document.hidden||S.run||!S.last)return;S.run=1;try{let ch=false;
     if(cfg.fk&&!S.foot.need)ch=await loadFoot(false)||ch;
@@ -503,6 +502,7 @@ async function loop(){if(document.hidden||S.run||!S.last)return;S.run=1;try{let 
       else if(nx&&Date.now()-(S.rt||0)>6e4){S.rt=Date.now();await Promise.all([...new Set([S.hip.q,S.hip.sel])].filter(Boolean).map(loadRace));ch=true}
     }else if(Date.now()-(S.ht||0)>12e4){S.ht=Date.now();await loadHip();ch=true}
     if(Date.now()-(S.set||0)>18e5){S.set=Date.now();await settle()}
+    const h0=S.srvh?.at;await server();if(S.srvh?.at!==h0)ch=true;
     mark();if(ch&&calm())draw()}finally{S.run=0}}
 async function wake(){try{if(cfg.wl&&!document.hidden&&navigator.wakeLock){if(!S.wl||S.wl.released)S.wl=await navigator.wakeLock.request("screen")}else if(S.wl&&!cfg.wl){await S.wl.release();S.wl=null}}catch(e){}}
 setInterval(loop,2e4);setInterval(()=>{if(seen()){stream();poll();if(T.C[key()]&&!T.raf)paintTr()}},3e3);
@@ -516,7 +516,6 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab]
   const ad=e.target.closest("[data-add]");if(ad){const[i,j]=ad.dataset.add.split("-"),o=S.chat[i].a[j],m=o.m,J=get("auto",[]);if(!J.some(x=>x.id===m.id)){J.push({id:m.id,k:"foot",sport:m.sport,two:m.two,t:m.t,lab:m.home+" - "+m.away,pick:m.names[o.i],o:o.i,home:m.home,away:m.away,c:o.c});set("auto",J)}return draw()}
   const so=e.target.closest("[data-sort]");if(so){S.sort=so.dataset.sort;const x=$(".rail");if(x)x.scrollLeft=0;return draw()}
   const ho=e.target.closest("[data-h]");if(ho){const d=document.getElementById("h"+ho.dataset.h);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"center"})}return}
-  if(e.target.closest("#train"))return train();
   if(e.target.id==="undo"){const r=get("real",[]);r.pop();set("real",r);draw()}
   if(e.target.id==="exp"){const s=JSON.stringify({auto:get("auto",[]),real:get("real",[])});try{await navigator.clipboard.writeText(s);$("#msg").textContent="Sauvegarde copiée (sans tes clés)."}catch(x){$("#imp").value=s;$("#msg").textContent="Copie le texte du champ ci-dessus."}}});
 $("#refresh").onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await all(true)}finally{b.disabled=false}};
@@ -530,7 +529,7 @@ document.addEventListener("change",async e=>{
   if(e.target.id==="imp"){try{const j=JSON.parse(e.target.value);if(!Array.isArray(j.auto)||!Array.isArray(j.real))throw 0;set("auto",j.auto);set("real",j.real);draw();$("#msg").textContent="Historique restauré."}catch(x){$("#msg").textContent="Sauvegarde non reconnue."}}});
 $("#date").textContent=new Date().toLocaleDateString("fr-FR",{timeZone:"Europe/Paris",weekday:"long",day:"numeric",month:"long"});
 // Recharge Flair quand une nouvelle version est en ligne, jamais pendant une saisie ou un entraînement
-let ver=null;async function fresh(){if(document.hidden||S.tr2||S.run||/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||""))return;
+let ver=null;async function fresh(){if(document.hidden||S.run||/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||""))return;
   try{const r=await fetch(location.pathname,{method:"HEAD",cache:"no-store"}),v=r.ok&&r.headers.get("etag");if(!v)return;if(ver&&v!==ver)location.reload();ver=v}catch(e){}}
 fresh();setInterval(fresh,3e5);document.addEventListener("visibilitychange",()=>setTimeout(fresh,1500));
 draw();wake();all(false);
