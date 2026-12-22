@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/pmu/:path*", "destination": "https://online.turfinfo.api.pmu.fr/rest/client/1/programme/:path*" },
+    { "source": "/odds/:path*", "destination": "https://api.the-odds-api.com/v4/:path*" },
+    { "source": "/td/:path*", "destination": "https://api.twelvedata.com/:path*" }
+  ]
+}

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tableau">
+<title>Tableau de Marque</title>
+<style>
+:root{--bg:#e9eeec;--card:#fff;--ink:#13211d;--mut:#56665f;--line:#cfd8d4;--green:#0a6249;--red:#b3341a;--amber:#875400;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"Avenir Next",system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3,.num,nav button{font-family:"Avenir Next Condensed","Arial Narrow",system-ui,sans-serif}
+header{background:var(--ink);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 16px 16px;display:flex;justify-content:space-between;align-items:end;gap:12px}
+h1{margin:0;font-size:28px;line-height:1;font-weight:700}
+header p{margin:5px 0 0;color:#b9c9c3;font-size:14px}
+main{max-width:720px;margin:auto;padding:16px}
+h2{font-size:23px;margin:24px 0 10px;line-height:1.15}main>section>h2:first-child{margin-top:4px}
+h3{font-size:19px;margin:0;line-height:1.2}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.mut{color:var(--mut);font-size:14px}.sm{font-size:14px}p{margin:8px 0}
+.ok{color:var(--green)}.ko{color:var(--red)}.warn{color:var(--amber)}b{font-weight:650}
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--green);color:#fff;border:0;border-radius:4px;padding:11px 15px;min-height:44px;font-weight:600}
+.btn.alt{background:#fff;color:var(--ink);border:1px solid var(--ink)}header .btn{background:#fff;color:var(--ink)}
+input,select{width:100%;min-height:44px;border:1px solid #87968f;border-radius:4px;background:#fff;padding:9px;font-size:16px}
+label{display:block;font-size:14px;margin:10px 0}label input,label select{margin-top:4px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+nav{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;border:0;border-top:3px solid transparent;min-height:58px;font-size:16px;padding:0;color:var(--mut)}
+nav button[aria-current=page]{color:var(--ink);border-color:var(--green);font-weight:700}
+.bar{display:flex;height:30px;margin:10px 0 4px;font-size:13px;font-weight:600;overflow:hidden;border-radius:2px}
+.bar span{display:flex;align-items:center;justify-content:center;min-width:32px}
+.bar .a{background:var(--green);color:#fff}.bar .d{background:#c9d3cf}.bar .b{background:var(--ink);color:#fff}
+.cloth{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;background:var(--ink);color:#fff;font-weight:700;font-size:20px;border-radius:2px;flex:none}
+.cloth.base{background:var(--green)}.cloth.out{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.cloths{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 12px}
+.horse{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px}.horse>div{flex:1;min-width:0}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+.err{border-left:4px solid var(--red)}
+.big{font-size:26px;font-weight:700}
+footer{font-size:13px;color:var(--mut);margin:26px 0 8px}
+:focus-visible{outline:3px solid #2a7fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div><h1>Tableau de Marque</h1><p id="date"></p></div><button class="btn" id="refresh">Actualiser</button></header>
+<main id="main"></main>
+<nav aria-label="Sections"></nav>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const mem={}, get=(k,d)=>{try{const v=localStorage.getItem("tdm_"+k);return v?JSON.parse(v):(k in mem?mem[k]:d)}catch(e){return k in mem?mem[k]:d}};
+const set=(k,v)=>{mem[k]=v;try{localStorage.setItem("tdm_"+k,JSON.stringify(v))}catch(e){}};
+const pc=(x,d=0)=>(x*100).toFixed(d).replace(".",",")+" %", nf=(x,d=2)=>Number(x).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const sg=x=>(x>0?"+":"")+pc(x,1);
+const pdate=t=>{const p=new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",day:"2-digit",month:"2-digit",year:"numeric"}).formatToParts(new Date(t)),g=k=>p.find(x=>x.type===k).value;return g("day")+g("month")+g("year")};
+const hm=t=>new Date(t).toLocaleTimeString("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"});
+const dh=t=>new Date(t).toLocaleDateString("fr-FR",{timeZone:"Europe/Paris",weekday:"short",day:"numeric",month:"short"})+" "+hm(t);
+let cfg=Object.assign({fk:"",tk:"",cap:1000,risk:1,bf:50,bh:50,bt:100},get("cfg",{}));
+const S={tab:"Jour",foot:{},hip:{},tr:{},sort:"value"};
+async function api(u){
+  let r;try{r=await fetch(u)}catch(e){throw Error("Connexion impossible. Vérifie ton réseau puis actualise.")}
+  if(!r.ok){throw Error(r.status===401?"Clé refusée. Vérifie-la dans Suivi, partie Réglages.":r.status===429?"Quota atteint. Réessaie plus tard.":r.status===404?"Source introuvable (404). Vérifie que vercel.json est bien en ligne avec index.html.":"La source répond par une erreur "+r.status+".")}
+  const q=r.headers.get("x-requests-remaining");if(q!==null)set("quota",q);
+  try{return await r.json()}catch(e){throw Error("Réponse illisible. L'appli doit être ouverte depuis Vercel, avec vercel.json.")}
+}
+
+/* ---------- FOOT ---------- */
+const LG={soccer_uefa_champs_league:"Ligue des champions",soccer_france_ligue_one:"Ligue 1",soccer_epl:"Premier League",soccer_spain_la_liga:"Liga",soccer_italy_serie_a:"Serie A",soccer_germany_bundesliga:"Bundesliga",soccer_france_ligue_two:"Ligue 2"};
+const F=[1,1,2,6,24,120,720,5040,40320], po=(l,k)=>Math.exp(-l)*l**k/F[k];
+function goals(h,a){const x=[],y=[];for(let i=0;i<9;i++){x.push(po(h,i));y.push(po(a,i))}
+  let H=0,D=0,A=0,O=0,B=0;const sc=[];
+  for(let i=0;i<9;i++)for(let j=0;j<9;j++){const p=x[i]*y[j];i>j?H+=p:i===j?D+=p:A+=p;if(i+j>2)O+=p;if(i&&j)B+=p;sc.push([p,i+"-"+j])}
+  return{H,D,A,O,B,sc}}
+function fit(H,D,A,O){let b=[9,1,1];const run=(h0,h1,a0,a1,st)=>{for(let h=h0;h<=h1;h+=st)for(let a=a0;a<=a1;a+=st){if(h<.1||a<.1)continue;const g=goals(h,a),e=(g.H-H)**2+(g.D-D)**2*.5+(g.A-A)**2+(O==null?0:(g.O-O)**2);if(e<b[0])b=[e,h,a]}};
+  run(.2,4,.2,4,.2);const[,h,a]=b;run(h-.2,h+.2,a-.2,a+.2,.04);return{h:b[1],a:b[2],...goals(b[1],b[2])}}
+function analyseMatch(e,lg){
+  const acc=[0,0,0];let w=0,n=0,oS=0,oW=0,bet=null;
+  for(const b of e.bookmakers||[]){
+    const m=b.markets.find(m=>m.key==="h2h");
+    if(m){const o=[e.home_team,"Draw",e.away_team].map(k=>m.outcomes.find(x=>x.name===k)?.price);
+      if(o.every(x=>x>1)){if(b.key==="betclic_fr")bet=o;else{const s=o.reduce((t,x)=>t+1/x,0),k=b.key==="pinnacle"?4:1;o.forEach((x,i)=>acc[i]+=k/x/s);w+=k;n++}}}
+    const t=b.markets.find(m=>m.key==="totals"),ov=t?.outcomes.find(x=>x.name==="Over"&&x.point===2.5),un=t?.outcomes.find(x=>x.name==="Under"&&x.point===2.5);
+    if(ov&&un&&b.key!=="betclic_fr"){oS+=(1/ov.price)/(1/ov.price+1/un.price);oW++}
+  }
+  if(n<4)return null;
+  const p=acc.map(x=>x/w),g=fit(...p,oW?oS/oW:null);
+  const names=[e.home_team,"Match nul",e.away_team],edge=bet?bet.map((c,i)=>c*p[i]-1):null;
+  const bi=edge?edge.indexOf(Math.max(...edge)):p.indexOf(Math.max(...p)),fi=p.indexOf(Math.max(...p));
+  return{id:e.id,sport:e.sport_key||lg,lg:LG[lg],t:+new Date(e.commence_time),home:e.home_team,away:e.away_team,p,bet,edge,bi,fi,names,n,h:g.h,a:g.a,over:oW?oS/oW:g.O,btts:g.B,sc:g.sc.sort((x,y)=>y[0]-x[0]).slice(0,3)}
+}
+async function loadFoot(force){
+  if(!cfg.fk){S.foot={need:1};return}
+  const c=get("footc"),day=pdate(Date.now());
+  if(c&&!force&&c.day===day&&Date.now()-c.at<12*36e5){S.foot={list:c.list,at:c.at,bad:c.bad};return}
+  S.foot={load:1};draw();
+  try{
+    const k="apiKey="+encodeURIComponent(cfg.fk),now=Date.now(),end=now+48*36e5,list=[],bad=[];
+    const act=(await api("/odds/sports/?"+k)).map(s=>s.key);
+    await Promise.all(Object.keys(LG).filter(l=>act.includes(l)).map(async l=>{try{
+      const ev=await api(`/odds/sports/${l}/events?${k}`);
+      if(!ev.some(e=>+new Date(e.commence_time)>now&&+new Date(e.commence_time)<end))return;
+      const od=await api(`/odds/sports/${l}/odds?${k}&regions=eu&markets=h2h,totals&oddsFormat=decimal`);
+      for(const e of od){const t=+new Date(e.commence_time);if(t>now&&t<end){const m=analyseMatch(e,l);if(m)list.push(m)}}
+    }catch(e){bad.push(LG[l]+" : "+e.message)}}));
+    S.foot={list,at:now,bad};if(!bad.length)set("footc",{day,at:now,list});
+    const J=get("auto",[]);
+    list.filter(m=>m.edge&&m.edge[m.bi]>=.02&&m.edge[m.bi]<=.15).sort((x,y)=>y.edge[y.bi]-x.edge[x.bi]).slice(0,3).forEach(m=>{if(!J.some(j=>j.id===m.id))J.push({id:m.id,k:"foot",sport:m.sport,t:m.t,lab:m.home+" - "+m.away,pick:m.names[m.bi],o:m.bi,home:m.home,away:m.away,c:m.bet[m.bi]})});set("auto",J);
+  }catch(e){S.foot={err:e.message}}
+}
+const sorted=()=>(S.foot.list||[]).filter(m=>m.t>Date.now()).sort((x,y)=>S.sort==="value"?((y.edge?y.edge[y.bi]:-1)-(x.edge?x.edge[x.bi]:-1)):y.p[y.fi]-x.p[x.fi]);
+function matchCard(m){
+  const e=m.edge&&m.edge[m.bi],tot=m.h+m.a;
+  const v=!m.edge?`<p class="mut">Cote Betclic absente : pas de comparaison possible.</p>`:e>.15?`<p class="warn"><b>${esc(m.names[m.bi])} à ${nf(m.bet[m.bi])} : écart anormal (${sg(e)}).</b> Cote sans doute périmée, vérifie sur Betclic.</p>`:e>=.02?`<p class="ok"><b>${esc(m.names[m.bi])} à ${nf(m.bet[m.bi])} : cote intéressante (${sg(e)}).</b> Probabilité estimée ${pc(m.p[m.bi])}, la cote correspond à ${pc(1/m.bet[m.bi])}.</p>`:`<p><b>Pas de cote intéressante.</b> La moins défavorable : ${esc(m.names[m.bi])} à ${nf(m.bet[m.bi])} (${sg(e)}).</p>`;
+  const f=m.p[m.fi];
+  return `<article class="card"><div class="row mut"><span>${esc(m.lg)}</span><span>${dh(m.t)}</span></div><h3>${esc(m.home)} - ${esc(m.away)}</h3>
+  <div class="bar"><span class="a" style="flex:${m.p[0]}">${pc(m.p[0])}</span><span class="d" style="flex:${m.p[1]}">${pc(m.p[1])}</span><span class="b" style="flex:${m.p[2]}">${pc(m.p[2])}</span></div>
+  <div class="row mut"><span>1</span><span>Nul</span><span>2</span></div>${v}
+  <details><summary>Analyse complète</summary><p>${f>=.6?`${esc(m.names[m.fi])} est nettement favori`:f>=.45?`Avantage à ${esc(m.names[m.fi])}, sans certitude`:"Match très ouvert"}. Total de buts attendu : ${nf(tot,1)} (${nf(m.h,1)} contre ${nf(m.a,1)}), ${tot>=2.8?"plutôt ouvert":tot<=2.3?"plutôt fermé":"dans la moyenne"}.</p>
+  <table><tr><td>Plus de 2,5 buts</td><td>${pc(m.over)}</td></tr><tr><td>Les deux équipes marquent</td><td>${pc(m.btts)}</td></tr>${m.sc.map(s=>`<tr><td>Score ${s[1]}</td><td>${pc(s[0])}</td></tr>`).join("")}</table>
+  ${m.bet?`<table><tr><th>Betclic</th><th>Cote</th><th>Cote juste</th><th>Écart</th></tr>${m.names.map((n,i)=>`<tr><td>${esc(n)}</td><td>${nf(m.bet[i])}</td><td>${nf(1/m.p[i])}</td><td class="${m.edge[i]>0?"ok":"ko"}">${sg(m.edge[i])}</td></tr>`).join("")}</table>`:""}
+  <p class="mut">Calcul fait sur les cotes de ${m.n} autres bookmakers, marge retirée. Blessures et compositions de dernière minute : à vérifier avant le match.</p></details></article>`}
+
+/* ---------- HIPPIQUE ---------- */
+const arr=c=>(c.ordreArrivee||[]).flat().filter(Number.isFinite);
+const has=(c,t)=>(c.paris||[]).some(p=>[p.typePari,p.codePari].some(x=>x===t||x==="E_"+t));
+function music(s){return[...String(s||"").replace(/\([^)]*\)/g,"").matchAll(/([0-9A-Z])([a-z])/g)].slice(0,6).map(m=>/[1-9]/.test(m[1])?+m[1]:m[1]==="0"?11:12)}
+function analyseRace(ps){
+  const L=ps.filter(p=>p.statut==="PARTANT").map(p=>{
+    const m=music(p.musique),od=p.dernierRapportDirect?.rapport||p.dernierRapportReference?.rapport||null,ref=p.dernierRapportReference?.rapport,nc=p.nombreCourses||0;
+    let fs=0,fw=0;m.forEach((x,i)=>{const w=.8**i;fs+=w*(x>10?0:(11-x)/10);fw+=w});
+    return{n:p.numPmu,nom:p.nom,jock:p.driver||"",ent:p.entraineur||"",mus:p.musique||"inédit",m,od,mv:od&&ref?od/ref-1:0,nc,
+      form:fw?fs/fw:.4,win:((p.nombreVictoires||0)+1)/(nc+10),pl:((p.nombrePlaces||0)+3)/(nc+10),g:Math.log1p((p.gainsParticipant?.gainsCarriere||0)/(nc+3)),av:p.avisEntraineur}});
+  if(!L.length)return null;
+  const z=k=>{const v=L.map(x=>x[k]),a=v.reduce((s,x)=>s+x,0)/v.length,s=Math.sqrt(v.reduce((t,x)=>t+(x-a)**2,0)/v.length)||1;return x=>(x[k]-a)/s};
+  const zf=z("form"),zw=z("win"),zp=z("pl"),zg=z("g");
+  L.forEach(x=>{x.s=.4*zf(x)+.2*zw(x)+.25*zp(x)+.15*zg(x)+(x.av==="POSITIF"?.3:x.av==="NEGATIF"?-.3:0)});
+  const norm=(k,f)=>{const t=L.reduce((s,x)=>s+f(x),0);L.forEach(x=>x[k]=f(x)/t)};
+  norm("pf",x=>Math.exp(.7*x.s));
+  const odds=L.filter(x=>x.od).length>=L.length*.8;
+  if(odds){norm("pm",x=>1/(x.od||80));norm("p",x=>x.pm**.8*x.pf**.2)}else L.forEach(x=>x.p=x.pf);
+  L.sort((a,b)=>b.p-a.p);
+  const byF=[...L].sort((a,b)=>b.s-a.s);L.forEach((x,i)=>{x.r=i+1;x.fr=byF.indexOf(x)+1});
+  const top=L.slice(0,7),out=L.slice(5).filter(x=>x.od>=12).sort((a,b)=>a.fr-b.fr)[0];
+  if(out&&out.fr<=L.length/2&&!top.includes(out))top.push(out);else if(L[7])top.push(L[7]);
+  return{L,odds,top,out:out&&out.fr<=L.length/2?out.n:null}}
+function unord(ps){let t=0;const rec=(left,rem,p)=>{if(!left.length){t+=p;return}left.forEach((x,i)=>rec(left.filter((_,j)=>j!==i),rem-x,p*x/rem))};rec(ps,1,1);return t}
+function why(x,N){const a=[],b=[],l3=x.m.filter(v=>v<=3).length,dis=x.m.filter(v=>v===12).length,z0=x.m.filter(v=>v===11).length;
+  if(l3>=2)a.push(`${l3} fois dans les 3 premiers sur ses ${x.m.length} dernières courses`);
+  if(x.m[0]===1)a.push("reste sur une victoire");
+  if(x.nc>=8&&x.pl>.5)a.push(`placé dans plus d'une course sur deux`);
+  if(x.mv<=-.15)a.push(`joué : sa cote baisse de ${pc(-x.mv)}`);
+  if(x.av==="POSITIF")a.push("avis positif de l'entraîneur");
+  if(x.fr<=3)a.push(`${x.fr}${x.fr===1?"er":"e"} sur la forme et la régularité`);
+  if(dis)b.push(`${dis} disqualification${dis>1?"s":""} ou arrêt${dis>1?"s":""} récemment`);
+  if(z0>=3)b.push(`${z0} fois au-delà de la 10e place récemment`);
+  if(x.mv>=.25)b.push(`délaissé : sa cote monte de ${pc(x.mv)}`);
+  if(x.av==="NEGATIF")b.push("avis négatif de l'entraîneur");
+  if(x.nc<8)b.push("peu de courses, donc peu de recul");
+  if(x.fr>N*.6)b.push("chiffres de forme en retrait");
+  return{a,b}}
+async function loadHip(){
+  S.hip={load:1};draw();
+  try{const prog=async d=>{const cs=[],j=await api("/pmu/"+d);
+      for(const r of j.programme.reunions||[])for(const c of r.courses||[])cs.push({...c,R:c.numReunion||r.numOfficiel,C:c.numOrdre,hip:r.hippodrome?.libelleCourt||r.hippodrome?.libelleLong||""});
+      return cs.sort((a,b)=>a.heureDepart-b.heureDepart)};
+    let d=pdate(Date.now()),cs=await prog(d),dem=false;
+    if(cs.length&&cs.every(c=>c.heureDepart<Date.now()-6e5))try{const d2=pdate(Date.now()+864e5),c2=await prog(d2);if(c2.length){d=d2;cs=c2;dem=true}}catch(e){}
+    if(!cs.length)throw Error("Aucune course au programme aujourd'hui.");
+    const q=cs.find(c=>has(c,"QUINTE_PLUS"))||cs.find(c=>has(c,"TIERCE"));
+    S.hip={d,cs,dem,q:q?q.R+"-"+q.C:null,an:{}};S.hip.sel=S.hip.q||cs[0].R+"-"+cs[0].C;
+    await loadRace(S.hip.sel);
+  }catch(e){S.hip={err:e.message}}
+}
+const course=id=>S.hip.cs?.find(c=>c.R+"-"+c.C===id);
+async function loadRace(id){const c=course(id);if(!c)return;
+  try{const j=await api(`/pmu/${S.hip.d}/R${c.R}/C${c.C}/participants`);const a=analyseRace(j.participants||[]);if(!a)throw Error("Partants pas encore publiés.");S.hip.an[id]=a;
+    if(id===S.hip.q&&a.odds&&Date.now()<c.heureDepart){const J=get("auto",[]).filter(x=>x.id!==S.hip.d+id);J.push({id:S.hip.d+id,k:"hip",d:S.hip.d,R:c.R,C:c.C,t:c.heureDepart,lab:c.libelle,pick:a.top[0].n+" "+a.top[0].nom,n:a.top[0].n,sel:a.top.map(x=>x.n),c:a.top[0].od});set("auto",J)}
+  }catch(e){S.hip.an[id]={err:e.message}}}
+const cl=(x,k)=>`<span class="cloth num ${k||""}" title="${esc(x.nom)}">${x.n}</span>`;
+function raceHead(c){const a=arr(c);return `<div class="row mut"><span>${esc(c.hip)} R${c.R} C${c.C}</span><span>${hm(c.heureDepart)}</span></div><h3>${esc(c.libelle)}</h3><p class="mut">${esc(String(c.specialite||c.discipline||"").replace(/_/g," ").toLowerCase())}, ${c.distance||"?"} m, ${c.nombreDeclaresPartants||"?"} partants</p>${a.length?`<p><b>Arrivée : ${a.slice(0,5).join(" - ")}</b></p>`:Date.now()>c.heureDepart?`<p class="warn">Course partie ou terminée.</p>`:""}`}
+function raceView(id,full){const c=course(id),a=S.hip.an?.[id];if(!c)return"";
+  let h=`<article class="card">${raceHead(c)}`;
+  if(!a)return h+`<p>Analyse en cours…</p></article>`;if(a.err)return h+`<p class="ko">${esc(a.err)}</p></article>`;
+  const T=a.top,q=has(c,"QUINTE_PLUS"),t=has(c,"TIERCE");
+  if(!a.odds)h+=`<p class="warn">Les cotes ne sont pas encore ouvertes : classement provisoire, basé sur la forme seule. Actualise 30 minutes avant le départ.</p>`;
+  if(t&&T.length>=3)h+=`<b>Tiercé</b><div class="cloths">${T.slice(0,3).map(x=>cl(x,"base")).join("")}</div>`;
+  if(q&&T.length>=5)h+=`<b>Quinté+</b><div class="cloths">${T.slice(0,5).map((x,i)=>cl(x,i<2?"base":"")).join("")}</div>`;
+  if(!t&&!q)h+=`<b>Sélection</b><div class="cloths">${T.slice(0,4).map((x,i)=>cl(x,i<2?"base":"")).join("")}</div>`;
+  if(T.length>5)h+=`<b>En complément</b><div class="cloths">${T.slice(t||q?5:4).map(x=>cl(x,"out")).join("")}</div>`;
+  const gap=T[0].p/(T[2]?.p||1),lec=T[0].p>.3?`${T[0].nom} se détache nettement.`:gap>1.8?`${T[0].nom} et ${T[1].nom} ont une courte avance sur le reste.`:"Course très ouverte, sans base solide.";
+  h+=`<p>${esc(lec)}</p>`;
+  if(full){if(t&&T.length>=3){const p3=unord(T.slice(0,3).map(x=>x.p)),p5=q&&T.length>=5?unord(T.slice(0,5).map(x=>x.p)):0;h+=`<p class="mut">Chance estimée d'avoir ces chevaux dans le désordre : tiercé 1 sur ${nf(1/p3,0)}${p5?`, quinté 1 sur ${nf(1/p5,0)}`:""}.</p>`}
+    h+=T.map((x,i)=>{const w=why(x,a.L.length);return `<div class="horse">${cl(x,i<2?"base":i>4?"out":"")}<div><div class="row"><b>${esc(x.nom)}</b><b>${x.od?nf(x.od,1):"-"}</b></div><div class="mut">${esc(x.jock)} / ${esc(x.ent)}</div><div class="sm">Musique : ${esc(x.mus)}</div><div class="sm">Gagnant : ${pc(x.p,1)}${x.n===a.out?" · <b>outsider à surveiller</b>":""}</div>${w.a.length?`<div class="sm ok">Pour : ${esc(w.a.join(", "))}.</div>`:""}${w.b.length?`<div class="sm ko">Contre : ${esc(w.b.join(", "))}.</div>`:""}</div></div>`}).join("");
+    h+=`<details><summary>Tous les partants</summary><table><tr><th>Cheval</th><th>Cote</th><th>Forme</th><th>Gagnant</th></tr>${a.L.map(x=>`<tr><td>${x.n} ${esc(x.nom)}</td><td>${x.od?nf(x.od,1):"-"}</td><td>${x.fr}e</td><td>${pc(x.p,1)}</td></tr>`).join("")}</table></details><p class="mut">Le calcul s'appuie sur les cotes, la musique, la régularité, les gains et l'avis de l'entraîneur. Il ne tient pas compte du terrain, du parcours ni de la ferrure.</p>`}
+  return h+"</article>"}
+
+/* ---------- TRADING ---------- */
+const SY={"EUR/USD":[5,1e5],"GBP/USD":[5,1e5],"USD/JPY":[3,1e5],"XAU/USD":[2,100],"BTC/USD":[0,1]};
+const ema=(v,n)=>{const k=2/(n+1);let e=v[0];return v.map(x=>e=x*k+e*(1-k))};
+function analyseSym(vals){const v=[...vals].reverse(),c=v.map(x=>+x.close),n=c.length;if(n<120)return null;
+  const a=ema(c,20),b=ema(c,50),dir=i=>c[i]>a[i]&&a[i]>b[i]?1:c[i]<a[i]&&a[i]<b[i]?-1:0;
+  let g=0,l=0;for(let i=1;i<n;i++){const d=c[i]-c[i-1];if(i<=14){g+=Math.max(d,0)/14;l+=Math.max(-d,0)/14}else{g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14}}
+  const tr=v.map((x,i)=>i?Math.max(x.high-x.low,Math.abs(x.high-c[i-1]),Math.abs(x.low-c[i-1])):x.high-x.low),m=(s,e)=>tr.slice(s,e).reduce((p,q)=>p+q,0)/tr.slice(s,e).length;
+  let ok=0,nb=0;for(let i=60;i+16<n;i++){const d=dir(i),mv=c[i+16]-c[i];if(d&&mv){nb++;if(d*mv>0)ok++}}
+  return{px:c[n-1],dir:dir(n-1),rsi:l?100-100/(1+g/l):100,atr:m(n-14,n),vol:m(n-14,n)/m(0,n),hi:Math.max(...v.slice(-96).map(x=>+x.high)),lo:Math.min(...v.slice(-96).map(x=>+x.low)),ok,nb,at:v[n-1].datetime}}
+async function loadTr(force){if(!cfg.tk){S.tr={need:1};return}
+  if(!force&&S.tr.r&&Date.now()-S.tr.at<6e5)return;
+  S.tr={load:1};draw();
+  try{const j=await api(`/td/time_series?symbol=${encodeURIComponent(Object.keys(SY).join(","))}&interval=15min&outputsize=500&timezone=Europe/Paris&apikey=${encodeURIComponent(cfg.tk)}`);
+    if(j.status==="error")throw Error(j.code===401?"Clé refusée. Vérifie-la dans Suivi, partie Réglages.":j.code===429?"Quota atteint. Réessaie dans une minute.":"Source trading : "+j.message);
+    const r={};for(const s in SY)r[s]=j[s]?.values?analyseSym(j[s].values):null;S.tr={r,at:Date.now()}
+  }catch(e){S.tr={err:e.message}}}
+function trCard(s,x){const[d,ct]=SY[s];if(!x)return `<article class="card"><h3>${s}</h3><p class="mut">Données non fournies par ton offre.</p></article>`;
+  const eu=S.tr.r["EUR/USD"]?.px,uj=S.tr.r["USD/JPY"]?.px,stop=1.5*x.atr,rk=cfg.cap*cfg.risk/100,fx=s==="USD/JPY"?eu*uj:eu,un=fx?rk*fx/stop:0,rel=x.nb?x.ok/x.nb:0;
+  return `<article class="card"><div class="row"><h3>${s}</h3><b class="num big">${nf(x.px,d)}</b></div>
+  <p><b>${x.dir>0?"Tendance haussière":x.dir<0?"Tendance baissière":"Pas de tendance claire"}</b>, volatilité ${x.vol>1.3?"forte":x.vol<.7?"faible":"normale"}${x.rsi>70?", mouvement haussier très étiré":x.rsi<30?", mouvement baissier très étiré":""}.</p>
+  <table><tr><td>RSI 14</td><td>${nf(x.rsi,0)}</td></tr><tr><td>Plus haut / bas (96 bougies)</td><td>${nf(x.hi,d)} / ${nf(x.lo,d)}</td></tr><tr><td>Distance de stop (1,5 ATR)</td><td>${nf(stop,d||0)}</td></tr><tr><td>Taille pour ${nf(rk,0)} € de risque</td><td>${un?nf(un/ct,ct===1?4:2)+(ct===1?" BTC":" lot"):"-"}</td></tr></table>
+  <p class="sm ${rel>.55?"":"warn"}">Fiabilité de cette lecture sur les 500 dernières bougies : ${x.nb?pc(rel):"-"} de bonnes directions à 4 h. ${rel>.55?"Mieux qu'un tirage au sort sur cette courte période, sans garantie pour la suite.":"Proche du hasard, ou pire."}</p></article>`}
+
+/* ---------- SUIVI ---------- */
+async function settle(){
+  const J=get("auto",[]),now=Date.now(),wait=J.filter(j=>j.r===undefined&&now>j.t+2.5*36e5);if(!wait.length)return;
+  for(const sp of new Set(wait.filter(j=>j.k==="foot").map(j=>j.sport))){
+    const W=wait.filter(j=>j.sport===sp);W.filter(j=>now-j.t>3*864e5).forEach(j=>j.r=null);
+    if(!cfg.fk||W.every(j=>j.r===null))continue;
+    try{const s=await api(`/odds/sports/${sp}/scores?apiKey=${encodeURIComponent(cfg.fk)}&daysFrom=3`);
+      W.forEach(j=>{const e=s.find(x=>x.id===j.id);if(!e?.completed||!e.scores)return;const q=n=>+e.scores.find(x=>x.name===n)?.score,h=q(j.home),a=q(j.away);if(isNaN(h+a))return;j.res=h+"-"+a;j.r=(h>a?0:h===a?1:2)===j.o?j.c-1:-1})}catch(e){}}
+  for(const j of wait.filter(j=>j.k==="hip"))try{
+    const p=await api("/pmu/"+j.d);let c;for(const r of p.programme.reunions)for(const x of r.courses)if((x.numReunion||r.numOfficiel)===j.R&&x.numOrdre===j.C)c=x;
+    const a=c?arr(c):[];if(a.length<3)continue;const w=(c.ordreArrivee[0]||[]);
+    const P=(await api(`/pmu/${j.d}/R${j.R}/C${j.C}/participants`)).participants.find(x=>x.numPmu===j.n);
+    j.res=a.slice(0,5).join("-");j.q=a.slice(0,5).filter(n=>j.sel.slice(0,5).includes(n)).length;j.t3=a.slice(0,3).every(n=>j.sel.slice(0,3).includes(n));
+    j.r=P&&P.statut!=="PARTANT"?0:w.includes(j.n)?(P?.dernierRapportDirect?.rapport||j.c)-1:-1}catch(e){}
+  set("auto",J)}
+function suivi(){
+  const J=get("auto",[]),R=get("real",[]),N={foot:"Foot",hip:"Hippique",tr:"Trading"},B={foot:cfg.bf,hip:cfg.bh,tr:cfg.bt};
+  const au=k=>{const d=J.filter(j=>j.k===k&&typeof j.r==="number"),g=d.reduce((s,j)=>s+j.r,0);return d.length?`<tr><td>${N[k]}</td><td>${d.length}</td><td>${d.filter(j=>j.r>0).length}</td><td class="${g>=0?"ok":"ko"}">${sg(g/d.length)}</td></tr>`:`<tr><td>${N[k]}</td><td>0</td><td>-</td><td>-</td></tr>`};
+  const hp=J.filter(j=>j.k==="hip"&&j.q!==undefined);
+  let h=`<section><h2>Résultats de l'analyse</h2><div class="card"><p class="mut">Test sans argent, 1 € fictif par sélection : foot, les cotes intéressantes ; hippique, le premier cheval du Quinté+ en simple gagnant.</p><table><tr><th></th><th>Terminés</th><th>Gagnés</th><th>ROI</th></tr>${au("foot")}${au("hip")}</table>${hp.length?`<p class="sm">Quinté+ : en moyenne ${nf(hp.reduce((s,j)=>s+j.q,0)/hp.length,1)} chevaux trouvés sur 5. Tiercé désordre trouvé ${hp.filter(j=>j.t3).length} fois sur ${hp.length}.</p>`:""}<p class="sm warn">Sous 100 à 200 sélections, le ROI ne prouve rien.</p>
+  ${J.length?`<details><summary>Historique (${J.length})</summary><table>${[...J].sort((a,b)=>b.t-a.t).slice(0,60).map(j=>`<tr><td>${esc(j.lab)}<br><span class="mut">${esc(j.pick)} à ${nf(j.c)}</span></td><td>${j.r===undefined?"En attente":j.r===null?"Non vérifié":`<span class="${j.r>0?"ok":"ko"}">${esc(j.res||"")}<br>${j.r>0?"+":""}${nf(j.r)}</span>`}</td></tr>`).join("")}</table></details>`:""}</div>`;
+  h+=`<h2>Mon argent réel</h2><div class="card">${Object.keys(N).map(k=>{const x=R.filter(r=>r.k===k),g=x.reduce((s,r)=>s+r.g-r.m,0),m=x.reduce((s,r)=>s+r.m,0),stop=-g>=B[k];return `<div class="row"><span>${N[k]}</span><b class="${g<0?"ko":"ok"}">${g>0?"+":""}${nf(g)} €${k!=="tr"&&m?" ("+sg(g/m)+")":""}</b></div>${stop?`<p class="ko"><b>Limite de perte de ${nf(B[k],0)} € atteinte : on arrête cette activité.</b></p>`:`<p class="mut">Perte maximale fixée : ${nf(B[k],0)} €</p>`}`}).join("")}
+  <details><summary>Ajouter un résultat</summary><form id="add"><label>Activité<select name="k"><option value="foot">Foot</option><option value="hip">Hippique</option><option value="tr">Trading</option></select></label><div class="g2"><label>Mise ou perte (€)<input name="m" inputmode="decimal" required></label><label>Somme récupérée (€)<input name="g" inputmode="decimal" value="0" required></label></div><button class="btn">Enregistrer</button></form></details>${R.length?`<button class="btn alt" id="undo">Supprimer le dernier</button>`:""}</div>`;
+  h+=`<h2 id="reg">Réglages</h2><form class="card" id="cfg"><label>Clé foot (the-odds-api.com)<input name="fk" type="password" autocomplete="off" value="${esc(cfg.fk)}"></label><label>Clé trading (twelvedata.com)<input name="tk" type="password" autocomplete="off" value="${esc(cfg.tk)}"></label><p class="mut">Les clés sont enregistrées dans ce navigateur. L'hippique n'en demande pas.${get("quota",null)!==null?" Crédits foot restants ce mois-ci : "+esc(get("quota"))+".":""}</p>
+  <div class="g2"><label>Capital trading (€)<input name="cap" inputmode="decimal" value="${cfg.cap}"></label><label>Risque par trade (%)<input name="risk" inputmode="decimal" value="${cfg.risk}"></label><label>Perte max foot (€)<input name="bf" inputmode="decimal" value="${cfg.bf}"></label><label>Perte max hippique (€)<input name="bh" inputmode="decimal" value="${cfg.bh}"></label><label>Perte max trading (€)<input name="bt" inputmode="decimal" value="${cfg.bt}"></label></div><button class="btn">Enregistrer les réglages</button></form>
+  <div class="card"><h3>Sauvegarde</h3><p class="mut">L'historique reste sur cet appareil. Copie-le de temps en temps.</p><button class="btn alt" id="exp">Copier la sauvegarde</button><label>Restaurer<input id="imp" placeholder="Colle ici la sauvegarde"></label><p id="msg" role="status"></p></div></section>`;return h}
+
+/* ---------- ECRANS ---------- */
+const TABS=["Jour","Foot","Hippique","Trading","Suivi"];
+const state=(o,what)=>o.need?`<div class="card"><p><b>Il manque la clé ${what}.</b> Elle est gratuite et se colle une seule fois.</p><button class="btn" data-tab="Suivi">Ouvrir les réglages</button></div>`:o.err?`<div class="card err"><p>${esc(o.err)}</p></div>`:o.load||!Object.keys(o).length?`<div class="card">Chargement…</div>`:"";
+function footList(n){const s=state(S.foot,"foot");if(s)return s;const l=sorted();return (S.foot.bad?.length?`<div class="card err">${S.foot.bad.map(esc).join("<br>")}</div>`:"")+(l.length?l.slice(0,n).map(matchCard).join(""):`<div class="card">Aucun match des grands championnats dans les 48 heures.</div>`)}
+const sortSel=()=>`<label>Classer par<select id="sort"><option value="value" ${S.sort==="value"?"selected":""}>Meilleure cote Betclic</option><option value="prob" ${S.sort==="prob"?"selected":""}>Favori le plus probable</option></select></label>`;
+function draw(){
+  let h="";
+  if(S.tab==="Jour")h=`<section><h2>Quinté+ et Tiercé ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||(S.hip.q?raceView(S.hip.q,true):`<div class="card">Pas de Quinté+ trouvé au programme.</div>`)}<h2>Les meilleurs matchs</h2>${sortSel()}${footList(5)}</section>`;
+  if(S.tab==="Foot")h=`<section><h2>Matchs des 48 prochaines heures</h2>${sortSel()}${footList(60)}</section>`;
+  if(S.tab==="Hippique")h=`<section><h2>Courses ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||`<label>Course<select id="race">${S.hip.cs.map(c=>{const i=c.R+"-"+c.C;return `<option value="${i}" ${i===S.hip.sel?"selected":""}>${hm(c.heureDepart)} R${c.R}C${c.C} ${esc(c.hip)}${has(c,"QUINTE_PLUS")?" (Quinté+)":""}</option>`}).join("")}</select></label>${raceView(S.hip.sel,true)}`}</section>`;
+  if(S.tab==="Trading")h=`<section><h2>Lecture des marchés, 15 minutes</h2>${state(S.tr,"trading")||Object.keys(SY).map(s=>trCard(s,S.tr.r[s])).join("")}<p class="mut">Lecture technique, pas un conseil d'achat ou de vente. Vérifie la taille des contrats chez ton courtier.</p></section>`;
+  if(S.tab==="Suivi")h=suivi();
+  $("#main").innerHTML=h+`<footer>Ces analyses sont des estimations, aucun gain n'est garanti. Réservé aux majeurs. Si le jeu te pèse : Joueurs Info Service, 09 74 75 13 13.</footer>`;
+  document.querySelector("nav").innerHTML=TABS.map(t=>`<button data-tab="${t}" ${t===S.tab?'aria-current="page"':""}>${t}</button>`).join("")}
+async function go(t){S.tab=t;draw();scrollTo(0,0);if(t==="Trading"){await loadTr();if(S.tab===t)draw()}}
+async function all(force){await Promise.all([loadFoot(force).then(()=>S.tab!=="Suivi"&&draw()),loadHip().then(()=>S.tab!=="Suivi"&&draw()),S.tab==="Trading"?loadTr(true).then(draw):0]);await settle();if(S.tab==="Suivi"&&!document.activeElement?.closest("form"))draw()}
+const num=(v,d)=>{const n=parseFloat(String(v).replace(/\s/g,"").replace(",","."));return isFinite(n)&&n>=0?n:d};
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab]");if(t)return go(t.dataset.tab);
+  if(e.target.id==="undo"){const r=get("real",[]);r.pop();set("real",r);draw()}
+  if(e.target.id==="exp"){const s=JSON.stringify({auto:get("auto",[]),real:get("real",[])});try{await navigator.clipboard.writeText(s);$("#msg").textContent="Sauvegarde copiée (sans tes clés)."}catch(x){$("#imp").value=s;$("#msg").textContent="Copie le texte du champ ci-dessus."}}});
+$("#refresh").onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent="En cours…";await all(true);b.disabled=false;b.textContent="Actualiser"};
+document.addEventListener("submit",e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+  if(e.target.id==="add"){const m=num(f.m),g=num(f.g);if(m===undefined||g===undefined){alert("Entre des montants valides.");return}const r=get("real",[]);r.push({k:f.k,m,g,t:Date.now()});set("real",r);draw()}
+  if(e.target.id==="cfg"){const o=cfg;cfg={fk:f.fk.trim(),tk:f.tk.trim()};for(const k of["cap","risk","bf","bh","bt"])cfg[k]=num(f[k],o[k]);set("cfg",cfg);S.tr={};go("Jour");all(cfg.fk!==o.fk)}});
+document.addEventListener("change",async e=>{
+  if(e.target.id==="sort"){S.sort=e.target.value;draw()}
+  if(e.target.id==="race"){const id=S.hip.sel=e.target.value;draw();await loadRace(id);if(S.tab==="Hippique")draw()}
+  if(e.target.id==="imp"){try{const j=JSON.parse(e.target.value);if(!Array.isArray(j.auto)||!Array.isArray(j.real))throw 0;set("auto",j.auto);set("real",j.real);draw();$("#msg").textContent="Historique restauré."}catch(x){$("#msg").textContent="Sauvegarde non reconnue."}}});
+$("#date").textContent=new Date().toLocaleDateString("fr-FR",{timeZone:"Europe/Paris",weekday:"long",day:"numeric",month:"long",year:"numeric"});
+draw();all(false);
+</script>
+</body>
+</html>
