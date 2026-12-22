@@ -63,8 +63,10 @@ const dh=t=>new Date(t).toLocaleDateString("fr-FR",{timeZone:"Europe/Paris",week
 let cfg=Object.assign({fk:"",tk:"",cap:1000,risk:1,bf:50,bh:50,bt:100},get("cfg",{}));
 const S={tab:"Jour",foot:{},hip:{},tr:{},sort:"value"};
 async function api(u){
-  let r;try{r=await fetch(u)}catch(e){throw Error("Connexion impossible. Vérifie ton réseau puis actualise.")}
-  if(!r.ok){throw Error(r.status===401?"Clé refusée. Vérifie-la dans Suivi, partie Réglages.":r.status===429?"Quota atteint. Réessaie plus tard.":r.status===404?"Source introuvable (404). Vérifie que vercel.json est bien en ligne avec index.html.":"La source répond par une erreur "+r.status+".")}
+  let r;try{r=await fetch(u)}catch(e){}
+  if((!r||r.status===404)&&u.startsWith("/odds/"))try{r=await fetch("https://api.the-odds-api.com/v4/"+u.slice(6))}catch(e){}
+  if(!r)throw Error("Connexion impossible. Vérifie ton réseau puis actualise.");
+  if(!r.ok){throw Error(r.status===401?"Clé refusée. Vérifie-la dans Suivi, partie Réglages.":r.status===429?"Quota atteint. Réessaie plus tard.":r.status===404?"Source introuvable (404). Envoie une capture à Claude.":"La source répond par une erreur "+r.status+".")}
   const q=r.headers.get("x-requests-remaining");if(q!==null)set("quota",q);
   try{return await r.json()}catch(e){throw Error("Réponse illisible. L'appli doit être ouverte depuis Vercel, avec vercel.json.")}
 }
@@ -100,7 +102,7 @@ async function loadFoot(force){
   S.foot={load:1};draw();
   try{
     const k="apiKey="+encodeURIComponent(cfg.fk),now=Date.now(),end=now+48*36e5,list=[],bad=[];
-    const act=(await api("/odds/sports/?"+k)).map(s=>s.key);
+    const act=(await api("/odds/sports?"+k)).map(s=>s.key);
     await Promise.all(Object.keys(LG).filter(l=>act.includes(l)).map(async l=>{try{
       const ev=await api(`/odds/sports/${l}/events?${k}`);
       if(!ev.some(e=>+new Date(e.commence_time)>now&&+new Date(e.commence_time)<end))return;
