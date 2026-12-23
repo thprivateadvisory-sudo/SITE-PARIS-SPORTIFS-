@@ -66,6 +66,7 @@ async function context(g,X){if(X[g]&&Date.now()-X[g].at<3*36e5)return;const u="h
   for(const k of[-2,-1,0,1]){const d=new Date(Date.now()+k*864e5).toISOString().slice(0,10).replace(/-/g,"");for(const e of(await j(`${u}/scoreboard?dates=${d}`))?.events||[])for(const c of e.competitions?.[0]?.competitors||[])o.pl.push([nt(c.team.displayName),+new Date(e.date)])}X[g]=o}
 async function sports(){if(!KEY){console.log("sports : clé ODDS_KEY absente");return}
   let Z={L:{},J:[],P:{},X:{},SC:{},q:null};const old=rd("sports.json",null);if(old)try{Z={...Z,...await unseal(old)}}catch{console.log("clé changée, nouvel état")}
+  if(Z.v!==2){Z.v=2;Z.L={}}
   const api=async u=>{const r=await j("https://api.the-odds-api.com/v4/"+u+(u.includes("?")?"&":"?")+"apiKey="+encodeURIComponent(KEY)),q=j.h.get("x-requests-remaining");if(q!==null)Z.q=+q;return r};
   const now=Date.now(),D0=new Date(),dl=Math.max(1,(Date.UTC(D0.getUTCFullYear(),D0.getUTCMonth()+1,1)-now)/864e5),day=pdate(now);
   const act=(await api("sports")).filter(s=>E.LG[s.key]||s.key.startsWith("tennis_")&&!s.has_outrights),ord=s=>E.BIG.indexOf(s.key)+1||({NBA:3,NHL:4}[E.grp(s.key)]||20);act.sort((a,b)=>ord(a)-ord(b));
@@ -78,10 +79,10 @@ async function sports(){if(!KEY){console.log("sports : clé ODDS_KEY absente");r
       const X=Z.X[g];if(X){const c=n=>({o:X.inj[nt(n)]||[],b:X.pl.some(([t,d])=>t===nt(n)&&m.t-d>10*36e5&&m.t-d<30*36e5)?1:0});m.ctx={h:c(m.home),a:c(m.away)}}return m})}}catch(e){console.log(s.key,e.message.replace(KEY,"***"))}
   const list=Object.values(Z.L).flatMap(x=>x.list).filter(m=>m.t>now);for(const l in Z.L){Z.L[l].list=Z.L[l].list.filter(m=>m.t>now)}for(const i in Z.P)if(Z.P[i].t<now-864e5)delete Z.P[i];
   for(const x of Z.J){const m=list.find(m=>m.id===x.id);if(m)x.pl=m.p[x.o]}
-  for(const m of list.filter(m=>m.good).sort((a,b)=>b.k-a.k).slice(0,8))if(!Z.J.some(x=>x.id===m.id))Z.J.push({id:m.id,k:"foot",sport:m.sport,two:m.two,t:m.t,lab:m.home+" - "+m.away,pick:m.names[m.bi],o:m.bi,home:m.home,away:m.away,c:m.bet[m.bi]});
+  for(const m of list.filter(m=>m.good).sort((a,b)=>b.k-a.k).slice(0,8))if(!Z.J.some(x=>x.id===m.id))Z.J.push({id:m.id,k:"foot",sport:m.sport,two:m.two,t:m.t,lab:m.home+" - "+m.away,pick:m.names[m.bi],o:m.bi,home:m.home,away:m.away,c:m.bet[m.bi],bk:m.bb?.[m.bi]});
   for(const sp of new Set(Z.J.filter(x=>x.r===undefined&&now>x.t+4*36e5).map(x=>x.sport))){const W=Z.J.filter(x=>x.sport===sp&&x.r===undefined);W.filter(x=>now-x.t>3*864e5).forEach(x=>x.r=null);if(now-(Z.SC[sp]||0)<12*36e5||!(Z.q===null||Z.q>10))continue;Z.SC[sp]=now;
     try{const S=await api(`sports/${sp}/scores?daysFrom=3`);Z.used+=2;for(const x of W){const e=S.find(y=>y.id===x.id);if(!e?.completed||!e.scores)continue;const v=n=>+e.scores.find(y=>y.name===n)?.score,h=v(x.home),a=v(x.away);if(isNaN(h+a))continue;x.res=h+"-"+a;x.r=x.two&&h===a?0:(h>a?0:h===a?1:x.two?1:2)===x.o?x.c-1:-1}}catch(e){console.log("scores",sp,e.message.replace(KEY,"***"))}}
-  Z.J=Z.J.slice(-900);Z.at=Date.now();Z.list=list;wr("sports.json",await seal(Z));console.log("sports :",list.length,"matchs,",Z.J.length,"sélections, crédits",Z.q,"jour",Z.used+"/"+Z.cap)}
+  Z.J=Z.J.slice(-900);Z.at=Date.now();Z.list=list;wr("sports.json",await seal(Z));const wb=list.filter(m=>m.edge);console.log("cotes françaises :",wb.length+"/"+list.length,"meilleur écart",wb.length?(Math.max(...wb.map(m=>m.edge[m.bi]))*100).toFixed(1)+"%":"-","positifs",wb.filter(m=>m.edge[m.bi]>0).length);console.log("sports :",list.length,"matchs,",Z.J.length,"sélections, crédits",Z.q,"jour",Z.used+"/"+Z.cap)}
 
 const run=async(n,f)=>{try{await f()}catch(e){console.log("ERREUR",n,(e.stack||e.message).replaceAll(KEY||"\0","***"))}};
 await run("courses",today);await run("sports",sports);
