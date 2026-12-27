@@ -14,20 +14,31 @@ concurrency:
 jobs:
   robot:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - name: Reprendre les données
         run: git clone -q --depth 1 --branch data "https://github.com/$GITHUB_REPOSITORY" data || mkdir -p data
-      - name: Analyser
+      # GitHub ne lance le programme que toutes les 3 à 7 heures : chaque lancement
+      # enchaîne donc un passage tous les quarts d'heure, sauf entre 1 h et 7 h.
+      - name: Analyser et enregistrer
         env:
           ODDS_KEY: ${{ secrets.ODDS_KEY }}
-        run: node bot.mjs
-      - name: Enregistrer
-        env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd data && rm -rf .git && git init -q -b data
-          git config user.name "Robot Flair" && git config user.email "robot@users.noreply.github.com"
-          git add -A && git commit -qm "Données Flair"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" data
+          fin=$(( $(date +%s) + 5 * 3600 ))
+          while :; do
+            debut=$(date +%s)
+            node bot.mjs
+            ( cd data && rm -rf .git && git init -q -b data
+              git config user.name "Robot Flair" && git config user.email "robot@users.noreply.github.com"
+              git add -A && git commit -qm "Données Flair"
+              git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" data ) || echo "Enregistrement raté, nouvel essai au prochain passage"
+            heure=$(TZ=Europe/Paris date +%-H)
+            if [ "$heure" -ge 1 ] && [ "$heure" -lt 7 ]; then break; fi
+            pause=$(( 900 - $(date +%s) + debut ))
+            if [ "$pause" -lt 60 ]; then pause=60; fi
+            if [ $(( $(date +%s) + pause )) -ge "$fin" ]; then break; fi
+            sleep "$pause"
+            git fetch -q --depth 1 origin main && git reset -q --hard FETCH_HEAD || echo "Mise à jour du code ratée"
+          done
