@@ -76,6 +76,9 @@ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:ta
 .cote{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}.pn{font-size:18px}.jb{width:100%;margin-top:10px}.wide{width:100%;margin-bottom:12px}.vd.call.n .vv,.vd.call.y .vv{color:var(--ink)}
 .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 12px}.kp div{background:#242aae;border-radius:14px;padding:10px 11px;min-width:0}.kp span{display:block;font-size:13px;color:#d5d8ff}.kp b{font:750 clamp(14px,4.4vw,19px)/1.3 var(--r);white-space:nowrap;font-variant-numeric:tabular-nums}.kp .gd{color:#7ff0c0}.kp .bad{color:#ffb3bd}
 .g3{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:8px;margin-top:12px}.g3 .btn{padding:12px 4px}.btn.gd{background:var(--green)}.btn.bd{background:var(--red)}
+.ods{display:flex;gap:6px;margin-top:8px}.od{flex:1 1 0;min-width:0;border:1.5px solid var(--line);background:#fff;border-radius:13px;min-height:52px;padding:6px 5px;text-align:center}.od span,.od b{display:block}.od span{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.od b{font-variant-numeric:tabular-nums}.od[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.od[aria-pressed=true] span{color:#d5d8ff}.jb[aria-pressed=true]{background:var(--blue);color:#fff}
+.lh{font-size:14px;margin:14px 0 6px}.pick{max-height:330px;overflow-y:auto;border-radius:16px;background:var(--bg);padding:4px 10px 12px}.pm{padding-top:12px}
+#slip{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom)/2);max-width:560px;margin:auto;z-index:6;background:var(--ink);color:#fff;border-radius:20px;padding:10px 10px 10px 16px;display:flex;gap:8px;align-items:center;font-size:14px;line-height:1.3;box-shadow:0 8px 30px rgba(35,40,120,.3)}#slip[hidden]{display:none}#slip span{flex:1;min-width:0}#slip button{border:0;border-radius:14px;min-height:46px;padding:0 12px;font-weight:650}#slip .x{background:none;color:#d5d8ff}#slip .ok2{background:var(--sun);color:var(--ink)}
 .g3.one{grid-template-columns:1fr}.leg{display:flex;gap:8px;align-items:end}.leg label:first-child{flex:1;min-width:0}.leg label:nth-child(2){width:76px}.leg .btn{margin-bottom:12px;padding:0;width:48px;font-size:22px}
 .lg{display:flex;gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.lg>span{flex:1;min-width:0;font-size:15px}.lg button{border:0;border-radius:12px;min-height:44px;padding:0 11px;font-size:14px;font-weight:650;background:var(--bg)}.lg .lw[aria-pressed=true]{background:var(--green);color:#fff}.lg .ll[aria-pressed=true]{background:var(--red);color:#fff}
 .bt{border-top:1px solid var(--line);margin-top:10px}.bt summary{color:var(--ink);gap:12px;padding:8px 0}.bt summary>span:first-child{flex:1}.lb,.num span,.num b{display:block}.lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}.num{text-align:right;white-space:nowrap}.num span{font-weight:400}.dy>.row>b:first-child::first-letter{text-transform:uppercase}
@@ -95,6 +98,7 @@ main{view-transition-name:page}::view-transition-old(page){animation:vo .12s bot
 <body>
 <header><div><h1>Flair</h1><p id="date"></p><p id="st" class="st" role="status"></p></div><button id="refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6"/></svg></button></header>
 <main id="main"></main>
+<div id="slip" hidden></div>
 <nav aria-label="Sections"></nav>
 <script>
 "use strict";
@@ -197,7 +201,19 @@ function verdict(M,g=gate()){
   const st=cap(g,k==="p"?.01:.005);return{...o,st,k,tag,why:(st>0?`Si tu joues : ${nf(st)} € maximum.`:full)+pay}}
 const wins=(m,i)=>m.tot?m.names[i]:!m.two&&i===1?"Match nul":m.names[i]+" gagne";
 const ten=p=>`${Math.round(p*10)} chances sur 10`;
-const jbtn=(m,i)=>`<button class="btn alt jb" data-bet="${esc(JSON.stringify({k:"foot",ty:"Simple",lab:wins(m,i)+" ("+m.home+" - "+m.away+")",c:m.bet?m.bet[i]:""}))}">J'ai joué ce pari</button>`;
+// Ticket : on touche les cotes, une seule par match
+const full=x=>!!(x.l||x.c),sel=()=>S.nb?.legs||(S.slip||=[]);
+const ref=(m,i)=>m.id+"|"+(m.tot?"t"+m.tot+"-":"")+i;
+const odb=(m,i,txt)=>{const r=ref(m,i),on=sel().some(x=>x.r===r);return `<button type="button" class="od" data-od="${esc(JSON.stringify({r,l:wins(m,i)+" ("+m.home+" - "+m.away+")",c:m.bet?vir(m.bet[i]):""}))}" aria-pressed="${on}"><span>${esc(txt)}</span><b>${m.bet?nf(m.bet[i]):"-"}</b></button>`};
+const odds=m=>`<div class="ods">${m.names.map((n,i)=>odb(m,i,!m.two&&i===1?"Nul":n)).join("")}</div>${m.alt?`<div class="ods">${m.alt.names.map((n,i)=>odb({...m,...m.alt,alt:null},i,n)).join("")}</div>`:""}`;
+const jbtn=(m,i)=>{const on=sel().some(x=>x.r===ref(m,i));return odb(m,i,"").replace(/class="od"/,'class="btn alt jb"').replace(/<span>.*$/,`${on?"Sélectionné":"Sélectionner ce pari"}</button>`)};
+function toggle(o){const L=sel(),k=L.findIndex(x=>x.r===o.r),id=o.r.split("|")[0];
+  if(k>=0)L.splice(k,1);else{const q=L.findIndex(x=>x.r&&x.r.split("|")[0]===id),e=q>=0?q:L.findIndex(x=>!full(x));e>=0?L[e]=o:L.push(o)}
+  if(S.nb?.legs){const n=L.filter(full).length;if(n>1&&S.nb.ty==="Simple")S.nb.ty="Combiné";else if(n<2&&S.nb.ty==="Combiné")S.nb.ty="Simple";shape()}}
+// Matchs vus récemment, gardés pour pouvoir noter un pari après le coup d'envoi
+function seenM(){if(S.foot.list&&S.sm!==S.foot.at){S.sm=S.foot.at;const o=Object.fromEntries(get("vus",[]).filter(m=>m.t>Date.now()-432e5).map(m=>[m.id,m]));for(const m of S.foot.list)o[m.id]={id:m.id,lg:m.lg,t:m.t,two:m.two,home:m.home,away:m.away,names:m.names,bet:m.bet,alt:m.alt&&{tot:m.alt.tot,names:m.alt.names,bet:m.alt.bet}};set("vus",Object.values(o))}
+  return get("vus",[]).filter(m=>m.t>Date.now()-432e5).sort((a,b)=>a.t-b.t)}
+function slipBar(){const e=$("#slip"),L=sel().filter(full),on=L.length&&S.tab!=="Suivi";e.hidden=!on;if(on){const c=prod(L);e.innerHTML=`<span><b>${L.length} match${L.length>1?"s":""}</b>${L.length>1&&c?`<br>cote totale ${nf(c)}`:L[0].c?`<br>cote ${esc(L[0].c)}`:""}</span><button type="button" class="x" data-slip="0">Vider</button><button type="button" class="ok2" data-slip="1">Noter ce pari</button>`}}
 function shield(){if(!S.foot.list)return"";
   const g=gate(),up=S.foot.list.filter(m=>m.t>Date.now()),v=up.filter(m=>best(m).good).sort((a,b)=>best(b).k-best(a).k).slice(0,3),l=[...v,...picks(up).filter(m=>!v.includes(m))].slice(0,3).map(m=>verdict(m,g)),stop=l.find(o=>o.k==="n");
   if(stop)return `<div class="card vd n"><div class="mut">Mes choix du jour</div><div class="vv r">Stop pour aujourd'hui</div><p>${esc(stop.why)}</p></div>`;
@@ -235,7 +251,7 @@ const sorted=()=>(S.foot.list||[]).filter(m=>m.t>Date.now()&&(S.tab!=="Foot"||!S
 function matchCard(m){
   const tot=m.h+m.a;
   const o=verdict(m),B=o.m,pi=B.p[o.i];
-  const v=`<div class="vd ${o.k} call"><span class="tag">${o.tag}</span><div class="row"><div class="vv r">${esc(wins(B,o.i))}</div>${B.bet?`<span class="cote r">${nf(B.bet[o.i])}</span>`:""}</div><p><b>${ten(pi)}</b> (${pc(pi)})${B.bet?", meilleure cote"+esc(chez(B,o.i)):""}.</p><p class="sm">${esc(o.why)}${m.at&&Date.now()-m.at>2*36e5?` Cote relevée à ${hm(m.at)}, vérifie-la.`:""}</p></div>${jbtn(B,o.i)}`;
+  const v=`<div class="vd ${o.k} call"><span class="tag">${o.tag}</span><div class="row"><div class="vv r">${esc(wins(B,o.i))}</div>${B.bet?`<span class="cote r">${nf(B.bet[o.i])}</span>`:""}</div><p><b>${ten(pi)}</b> (${pc(pi)})${B.bet?", meilleure cote"+esc(chez(B,o.i)):""}.</p><p class="sm">${esc(o.why)}${m.at&&Date.now()-m.at>2*36e5?` Cote relevée à ${hm(m.at)}, vérifie-la.`:""}</p></div>${odds(m)}`;
   const f=m.p[m.fi],X=m.ctx,ab=X?[[m.home,X.h],[m.away,X.a]].map(([n,c])=>c&&(c.o?.length||c.b)?`<p class="sm"><b>${esc(n)} :</b> ${[c.b?"a joué la veille":"",c.o?.length?"absents "+esc(c.o.slice(0,6).join(", "))+(c.o.length>6?"…":""):""].filter(Boolean).join(", ")}.</p>`:"").join(""):"";
   return `<article class="card"><div class="row mut"><span>${esc(m.lg)}</span><span>${dh(m.t)}</span></div>
   <div class="tm"><span class="dot">${esc(m.home)}</span><span>${pc(m.p[0])}</span></div><div class="tm"><span class="dot b">${esc(m.away)}</span><span>${pc(m.p[m.p.length-1])}</span></div>
@@ -427,7 +443,7 @@ function regView(){return `<h2 id="reg">Réglages</h2><form class="card" id="cfg
 const curve=v=>v.length>1?spark(v).replace("Cours sur 96 bougies","Évolution de la bankroll"):"",eur=x=>(x>0?"+":"")+nf(x)+"\u00a0€";
 function flairCurve(){const J=get("auto",[]).filter(j=>j.k==="foot"&&typeof j.r==="number").sort((a,b)=>a.t-b.t);if(!J.length)return"";let y=cfg.br,pk=y,dd=0;const fv=[y,...J.map(j=>{y+=y*.01*j.r;pk=Math.max(pk,y);dd=Math.max(dd,(pk-y)/pk);return y})],fg=y-cfg.br;
   return `<h2>Si tu avais suivi les cotes rentables</h2><div class="card"><div class="row"><span class="mut">Sans argent, 1 % par sélection</span><b class="${fg<0?"ko":"ok"}">${eur(fg)}</b></div>${curve(fv)}<p class="mut">${J.length} sélections terminées, pire baisse ${pc(dd,1)}.</p></div>`}
-const TY={foot:["Simple","Combiné","Système","Autre"],hip:["Tiercé","Quarté+","Quinté+","Couplé","2 sur 4","Multi","Trio","Simple gagnant","Simple placé","Autre"],tr:["Trade"]},KN={foot:"Sports",hip:"Hippique",tr:"Trading"};
+const SEP="Simples séparés",TY={foot:["Simple","Combiné",SEP,"Système","Autre"],hip:["Tiercé","Quarté+","Quinté+","Couplé","2 sur 4","Multi","Trio","Simple gagnant","Simple placé","Autre"],tr:["Trade"]},KN={foot:"Sports",hip:"Hippique",tr:"Trading"};
 const PER=[["7","7 jours"],["30","30 jours"],["0","Tout"]],col=x=>x<0?"ko":x>0?"ok":"";
 const sum=l=>{const d=l.filter(x=>!x.w),m=d.reduce((t,x)=>t+x.m,0),g=d.reduce((t,x)=>t+x.g,0);return{n:d.length,m,g,r:g-m,win:d.filter(x=>x.g>x.m).length}};
 function betsView(){
@@ -451,16 +467,16 @@ function betsView(){
   <p class="mut">Tes paris restent sur cet appareil. Pense à copier la sauvegarde dans Réglages.</p>`}
 // Combiné : plusieurs matchs, une seule mise, cote totale = produit des cotes
 const vir=x=>x?String(x).replace(".",","):"",prod=l=>{const c=l.map(x=>num(x.c));return c.length>1&&c.every(x=>x>1)?+c.reduce((a,b)=>a*b,1).toFixed(2):""};
-function grab(){const F=$("#bet");if(!F||!S.nb)return;const f=Object.fromEntries(new FormData(F)),legs=[];for(let i=0;("l"+i)in f;i++){legs.push({l:f["l"+i],c:f["c"+i]});delete f["l"+i];delete f["c"+i]}delete f.pk;S.nb={...S.nb,...f};if(legs.length)S.nb.legs=legs}
-function combo(first){const L=S.nb.legs=(S.nb.legs||[]).filter(x=>x.l||x.c);if(first&&!L.length&&S.nb.lab){L.push({l:S.nb.lab,c:vir(S.nb.c)});S.nb.lab=""}while(L.length<2)L.push({l:"",c:""});S.nb.c=prod(L)}
-function addLeg(l,c){const L=S.nb.legs,e=L.find(x=>!x.l&&!x.c);if(e){e.l=l;e.c=vir(c)}else L.push({l,c:vir(c)});S.nb.c=prod(L)}
-function legForm(n){const M=(S.foot.list||[]).filter(m=>m.t>Date.now()&&m.bet).sort((a,b)=>a.t-b.t);
-  return `${n.legs.map((x,i)=>`<div class="leg"><label>Match ${i+1}<input name="l${i}" maxlength="90" autocomplete="off" placeholder="Arsenal gagne" value="${esc(x.l)}"></label><label>Cote<input name="c${i}" inputmode="decimal" autocomplete="off" value="${esc(x.c)}"></label>${n.legs.length>2?`<button type="button" class="btn alt" data-leg="${i}" aria-label="Retirer le match ${i+1}">×</button>`:""}</div>`).join("")}
-  ${M.length?`<label>Choisir dans les matchs suivis<select name="pk" data-pk="1"><option value="">Choisir un résultat</option>${M.map(m=>`<optgroup label="${esc(m.home+" - "+m.away)}, ${hm(m.t)}">${m.names.map((_,i)=>`<option value="${esc(m.id)}|${i}">${esc(wins(m,i))}, ${nf(m.bet[i])}</option>`).join("")}</optgroup>`).join("")}</select></label>`:""}<button type="button" class="btn alt wide" data-leg="add">Ajouter un match</button>`}
-function betForm(){const n=S.nb,cb=n.ty==="Combiné"&&(n.k||"foot")==="foot"&&!!n.legs,k=n.k||"foot",tr=k==="tr",st=n.st||(tr?"lost":"wait"),opt=(l,v)=>l.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${b}</option>`).join("");
+function grab(){const F=$("#bet");if(!F||!S.nb)return;const f=Object.fromEntries(new FormData(F)),old=S.nb.legs||[],legs=[];for(let i=0;("l"+i)in f;i++){const l=f["l"+i];legs.push({l,c:f["c"+i],...(old[i]?.r&&old[i].l===l?{r:old[i].r}:{})});delete f["l"+i];delete f["c"+i]}S.nb={...S.nb,...f};if(legs.length)S.nb.legs=legs}
+// Garde une ligne pour un simple, deux au moins sinon
+function shape(){const n=S.nb;if((n.k||"foot")!=="foot"){delete n.legs;return}const L=n.legs=(n.legs||[]).filter(full);if(n.ty==="Simple"&&L.length>1)n.ty=SEP;n.ty||="Simple";const w=[SEP,"Combiné"].includes(n.ty)?2:1;while(L.length<w)L.push({l:"",c:""});n.c=prod(L)}
+function legForm(n){const M=seenM(),nw=Date.now();
+  return `${M.length?`<div class="lh">Touche les cotes que tu as jouées</div><div class="pick">${M.map(m=>`<div class="pm"><div class="mut">${esc(m.home)} - ${esc(m.away)}, ${m.t<nw?"commencé":hm(m.t)}</div>${odds(m)}</div>`).join("")}</div>`:""}
+  ${n.legs.map((x,i)=>`<div class="leg"><label>${n.legs.length>1?"Match "+(i+1):"Pari"}<input name="l${i}" maxlength="90" autocomplete="off" placeholder="Arsenal gagne" value="${esc(x.l)}"></label><label>Cote<input name="c${i}" inputmode="decimal" autocomplete="off" value="${esc(x.c)}"></label>${n.legs.length>1&&full(x)?`<button type="button" class="btn alt" data-leg="${i}" aria-label="Retirer le match ${i+1}">×</button>`:""}</div>`).join("")}<button type="button" class="btn alt wide" data-leg="add">Ajouter un autre match à la main</button>`}
+function betForm(){const n=S.nb,cb=(n.k||"foot")==="foot"&&!!n.legs,sep=n.ty===SEP,multi=cb&&n.legs.length>1&&!sep,k=n.k||"foot",tr=k==="tr",st=n.st||(tr?"lost":"wait"),opt=(l,v)=>l.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${b}</option>`).join("");
   return `<form class="card" id="bet"><h3>Nouveau ${tr?"trade":"pari"}</h3><div class="g2"><label>Activité<select name="k" data-re="1">${opt(Object.entries(KN),k)}</select></label><label>Type<select name="ty" data-re="1">${opt(TY[k].map(x=>[x,x]),n.ty)}</select></label></div>${cb?legForm(n):`<label>${k==="hip"?"Course et chevaux":tr?"Marché":"Pari"}<input name="lab" maxlength="90" autocomplete="off" placeholder="${k==="hip"?"Vincennes R1C3 : 4-7-11":tr?"EUR/USD achat":"PSG gagne"}" value="${esc(n.lab||"")}"></label>`}
-  <label>Résultat<select name="st" data-re="1">${opt(tr?[["lost","Perte"],["win","Gain"]]:[["wait","Pas encore connu"],["win","Gagné"],["lost","Perdu"]],st)}</select></label>
-  <div class="g2"><label>${tr?"Montant (€)":"Mise totale (€)"}<input name="m" inputmode="decimal" autocomplete="off" required value="${esc(n.m||"")}"></label>${tr?"":st==="win"?`<label>Total récupéré (€)<input name="g" inputmode="decimal" autocomplete="off" required value="${esc(n.g||"")}"></label>`:`<label>${cb?"Cote totale":"Cote (facultatif)"}<input name="c" inputmode="decimal" autocomplete="off" value="${n.c?esc(String(n.c).replace(".",",")):""}"></label>`}</div>
+  ${sep?"":`<label>Résultat<select name="st" data-re="1">${opt(tr?[["lost","Perte"],["win","Gain"]]:[["wait","Pas encore connu"],["win","Gagné"],["lost","Perdu"]],st)}</select></label>`}
+  <div class="g2"><label>${tr?"Montant (€)":sep?"Mise par match (€)":"Mise totale (€)"}<input name="m" inputmode="decimal" autocomplete="off" required value="${esc(n.m||"")}"></label>${tr||sep?"":st==="win"?`<label>Total récupéré (€)<input name="g" inputmode="decimal" autocomplete="off" required value="${esc(n.g||"")}"></label>`:cb&&!multi?"":`<label>${cb?"Cote totale":"Cote (facultatif)"}<input name="c" inputmode="decimal" autocomplete="off" value="${n.c?esc(String(n.c).replace(".",",")):""}"></label>`}</div>
   <p id="be" class="ko sm" role="alert"></p><button class="btn wide">Enregistrer</button><button type="button" class="btn alt wide" data-new="0">Annuler</button></form>`}
 
 /* ---------- ROBOT : comprend la question, puis décide avec les chiffres de Flair ---------- */
@@ -569,6 +585,7 @@ function draw(){
   if(S.tab==="Suivi")h=suivi();
   $("#main").innerHTML=h+`<footer>Ces analyses sont des estimations, aucun gain n'est garanti. Réservé aux majeurs. Si le jeu te pèse : Joueurs Info Service, 09 74 75 13 13.</footer>`;
   document.querySelector("nav").innerHTML=TABS.map(t=>`<button data-tab="${t}" ${t===S.tab?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${IC[t]}</svg>${t==="Foot"?"Sports":t==="Suivi"?"Bankroll":t}</button>`).join("");
+  slipBar();
   document.querySelectorAll("details[data-k]").forEach(d=>{if(op.includes(d.dataset.k))d.open=true});if(rx&&$(".rail"))$(".rail").scrollLeft=rx;const cx=S.cx;if(cx)document.querySelectorAll(".chips").forEach(c=>c.scrollLeft=cx)}
 async function go(t){grab();const up=()=>{S.tab=t;draw();scrollTo(0,0)};document.documentElement.style.setProperty("--dir",TABS.indexOf(t)<TABS.indexOf(S.tab)?-1:1);
   if(document.startViewTransition&&t!==S.tab&&!matchMedia("(prefers-reduced-motion:reduce)").matches){try{await document.startViewTransition(up).updateCallbackDone}catch(e){up()}}else up();S.cx=0;if(t==="Trading"){await loadTr();if(S.tab===t)draw()}else unstream()}
@@ -597,12 +614,15 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab]
   const ad=e.target.closest("[data-add]");if(ad){const[i,j]=ad.dataset.add.split("-"),o=S.chat[i].a[j],m=o.m,J=get("auto",[]);if(!J.some(x=>x.id===m.id)){J.push({id:m.id,k:"foot",sport:m.sport,two:m.two,t:m.t,lab:m.home+" - "+m.away,pick:m.names[o.i],tot:m.tot,o:o.i,home:m.home,away:m.away,c:o.c});set("auto",J)}return draw()}
   const so=e.target.closest("[data-sort]");if(so){S.sort=so.dataset.sort;const x=$(".rail");if(x)x.scrollLeft=0;return draw()}
   const ho=e.target.closest("[data-h]");if(ho){const d=document.getElementById("h"+ho.dataset.h);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"center"})}return}
-  const D=e.target.closest("[data-sv],[data-bf],[data-bp],[data-new],[data-win],[data-lost],[data-back],[data-del],[data-bet],[data-leg],[data-lr]")?.dataset;
+  const D=e.target.closest("[data-sv],[data-bf],[data-bp],[data-new],[data-win],[data-lost],[data-back],[data-del],[data-bet],[data-leg],[data-lr],[data-od],[data-slip]")?.dataset;
   if(D){const R=get("real",[]),end=(i,g)=>{delete R[i].w;R[i].g=g;set("real",R)};
+    if(D.od){const pk=$(".pick")?.scrollTop||0;grab();toggle(JSON.parse(D.od));draw();if($(".pick"))$(".pick").scrollTop=pk;return}
+    if(D.slip==="0"){S.slip=[];if(S.nb?.legs)S.nb=null;return draw()}
+    if(D.slip){if(!S.nb?.legs){S.nb={k:"foot",legs:S.slip,ty:S.slip.length>1?"Combiné":"Simple"};S.slip=[]}shape();S.sv="paris";S.bf="paris";await go("Suivi");const f=$('#bet [name="m"]');f?.scrollIntoView({block:"center"});$('#bet [name="m"]')?.focus({preventScroll:true});return}
     if(D.leg!==undefined){grab();if(D.leg==="add")S.nb.legs.push({l:"",c:""});else S.nb.legs.splice(+D.leg,1);S.nb.c=prod(S.nb.legs);draw();if(D.leg==="add")$(`#bet [name="l${S.nb.legs.length-1}"]`)?.focus();return}
     if(D.lr){const[i,j,v]=D.lr.split("-").map(Number),x=R[i],l=x.legs[j];if(l.r===v)delete l.r;else l.r=v;set("real",R);if(x.legs.some(l=>l.r===0))end(i,0);else if(x.legs.every(l=>l.r===1))S.wi=i;else if(S.wi===i)S.wi=null;return draw()}
-    if(D.bet){const B=JSON.parse(D.bet);if(S.nb?.legs&&B.k==="foot")addLeg(B.lab,B.c);else S.nb=B;S.sv="paris";S.bf="paris";await go("Suivi");$("#bet")?.scrollIntoView({block:"start"});$('#bet [name="m"]')?.focus({preventScroll:true});return}
-    if(D.sv){S.sv=D.sv;scrollTo(0,0)}else if(D.bf){S.bf=D.bf;S.nb=null;S.cx=e.target.closest(".chips")?.scrollLeft||0}else if(D.bp)S.bp=D.bp;else if(D.new)S.nb=D.new==="1"?{k:["hip","tr"].includes(S.bf)?S.bf:"foot"}:null;
+    if(D.bet){const B=JSON.parse(D.bet);S.nb=B;S.sv="paris";S.bf="paris";await go("Suivi");$("#bet")?.scrollIntoView({block:"start"});$('#bet [name="m"]')?.focus({preventScroll:true});return}
+    if(D.sv){S.sv=D.sv;scrollTo(0,0)}else if(D.bf){S.bf=D.bf;S.nb=null;S.cx=e.target.closest(".chips")?.scrollLeft||0}else if(D.bp)S.bp=D.bp;else if(D.new)S.nb=D.new==="1"?{k:["hip","tr"].includes(S.bf)?S.bf:"foot"}:null,S.nb&&shape();
     else if(D.win){S.wi=+D.win}else if(D.lost)end(+D.lost,0);else if(D.back)end(+D.back,R[+D.back].m);
     else if(D.del){const i=+D.del;if(S.dl===i){R.splice(i,1);set("real",R);S.dl=null;S.wi=null}else S.dl=i}
     draw();if(D.new==="1")$("#bet")?.scrollIntoView({block:"center"});if(D.win)$('#win [name="g"]')?.focus();return}
@@ -611,15 +631,16 @@ $("#refresh").onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{awai
 document.addEventListener("input",e=>{if(/^c\d+$/.test(e.target.name)&&e.target.form?.id==="bet"){const F=e.target.form,L=[...F.querySelectorAll("input")].filter(x=>/^c\d+$/.test(x.name)).map(x=>({c:x.value}));if(F.elements.c)F.elements.c.value=vir(prod(L))}if(e.target.id==="q")S.qv=e.target.value});
 document.addEventListener("submit",e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
   if(e.target.id==="ask")return ask(f.q);
-  if(e.target.id==="bet"&&"l0"in f){grab();const L=S.nb.legs.filter(x=>x.l.trim()||x.c);if(L.length<2||L.some(x=>!x.l.trim())){$("#be").textContent="Un combiné demande au moins deux matchs, avec un nom pour chacun.";return}f.lab=L.map(x=>x.l.trim()).join(" + ");f.L=L.map(x=>{const c=num(x.c);return{l:x.l.trim(),...(c>1?{c}:{})}})}
+  if(e.target.id==="bet"&&"l0"in f){grab();const L=S.nb.legs.filter(x=>x.l.trim()||x.c).map(x=>{const c=num(x.c);return{l:x.l.trim()||"Pari",...(c>1?{c}:{})}}),two=["Combiné",SEP].includes(f.ty);if(two&&L.length<2){$("#be").textContent="Choisis au moins deux matchs, ou le type Simple.";return}
+    if(f.ty===SEP){const m=num(f.m);if(!(m>0)){$("#be").textContent="Entre un montant valide.";return}const r=get("real",[]),t=Date.now();L.forEach((x,i)=>r.push({k:"foot",ty:"Simple",lab:x.l,...(x.c?{c:x.c}:{}),m,g:0,t:t+i,w:1}));set("real",r);S.nb=null;S.dl=null;if(S.bf!=="paris")S.bf="foot";return draw()}
+    f.lab=L.map(x=>x.l).join(" + ");if(f.ty==="Combiné")f.L=L;if(L.length<2)f.c=vir(L[0]?.c);else if(!("c"in f))f.c=vir(prod(L))}
   if(e.target.id==="bet"){const tr=f.k==="tr",m=num(f.m),c=num(f.c),g=num(f.g);if(!(m>0)||f.st==="win"&&!tr&&g===undefined){$("#be").textContent="Entre un montant valide.";return}
     const x={k:f.k,ty:f.ty,lab:f.lab.trim(),m,g:0,t:Date.now()};if(f.L){x.legs=f.L;if(f.st==="win")x.legs.forEach(l=>l.r=1)}if(c>1)x.c=c;if(tr){if(f.st==="win"){x.g=m;x.m=0}}else if(f.st==="wait")x.w=1;else if(f.st==="win")x.g=g;
     const r=get("real",[]);r.push(x);set("real",r);S.nb=null;S.dl=null;if(S.bf!=="paris"||tr)S.bf=f.k;return draw()}
   if(e.target.id==="win"){const g=num(f.g),r=get("real",[]),x=r[+e.target.dataset.i];if(g===undefined||!x)return;delete x.w;x.g=g;set("real",r);S.wi=null;return draw()}
   if(e.target.id==="cfg"){const o=cfg;cfg={fk:f.fk.trim(),tk:f.tk.trim()};for(const k of["br","cap","risk","bf","bh","bt"])cfg[k]=num(f[k],o[k]);cfg.off=GR.filter(g=>!f["g_"+g]);cfg.wl=!!f.wl;set("cfg",cfg);S.tr={};unstream();if(cfg.fk!==o.fk||cfg.off.join()!==o.off.join()){S.foot={};set("foote",null)}wake();go("Jour");all(cfg.fk!==o.fk)}});
 document.addEventListener("change",async e=>{
-  if(e.target.dataset.re){grab();if(e.target.name==="k"){delete S.nb.ty;delete S.nb.st;delete S.nb.legs}if(e.target.name==="ty"){if(S.nb.ty==="Combiné"&&S.nb.k==="foot")combo(1);else if(S.nb.legs){S.nb.lab=S.nb.legs[0].l;S.nb.c=S.nb.legs[0].c;delete S.nb.legs}}return draw()}
-  if(e.target.dataset.pk&&e.target.value){const v=e.target.value,j=v.lastIndexOf("|"),m=(S.foot.list||[]).find(m=>m.id===v.slice(0,j)),i=+v.slice(j+1);grab();if(m)addLeg(wins(m,i)+" ("+m.home+" - "+m.away+")",m.bet[i]);return draw()}
+  if(e.target.dataset.re){grab();if(e.target.name==="k"){delete S.nb.ty;delete S.nb.st;delete S.nb.legs}if(e.target.name==="k"||e.target.name==="ty")shape();return draw()}
   if(e.target.id==="race"){const id=S.hip.sel=e.target.value;draw();await loadRace(id);if(S.tab==="Hippique")draw()}
   if(e.target.id==="imp"){try{const j=JSON.parse(e.target.value);if(!Array.isArray(j.auto)||!Array.isArray(j.real))throw 0;set("auto",j.auto);set("real",j.real);draw();$("#msg").textContent="Historique restauré."}catch(x){$("#msg").textContent="Sauvegarde non reconnue."}}});
 $("#date").textContent=new Date().toLocaleDateString("fr-FR",{timeZone:"Europe/Paris",weekday:"long",day:"numeric",month:"long"});
