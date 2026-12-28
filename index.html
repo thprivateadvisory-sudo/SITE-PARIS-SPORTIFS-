@@ -265,27 +265,40 @@ const arr=c=>(c.ordreArrivee||[]).flat().filter(Number.isFinite);
 const has=(c,t)=>(c.paris||[]).some(p=>[p.typePari,p.codePari].some(x=>x===t||x==="E_"+t));
 function music(s){return[...String(s||"").replace(/\([^)]*\)/g,"").matchAll(/([0-9A-Z])([a-z])/g)].slice(0,6).map(m=>/[1-9]/.test(m[1])?+m[1]:m[1]==="0"?11:12)}
 // Critères : forme, réussite, places, gains, avis, mouvement de cote, jockey, entraîneur, poids, corde, corde sur courte distance,
-// ferrure, recul, âge, gains de l'année, oeillères, forme dans la spécialité, incidents
-const NF=18,DEF={a:.95,b:[.03,.015,.02,.01,.04,0,.05,.04,0,0,0,.03,-.03,0,0,0,.02,-.02],f:[.28,.14,.175,.105,.21,0,.25,.2,0,0,0,.1,-.15,0,.05,0,.1,-.1]};
+// ferrure, recul, âge, gains de l'année, oeillères, forme dans la spécialité, incidents,
+// retour après 60 jours, moins de 8 jours de repos, même distance, même hippodrome, même terrain, vitesse au trot
+const NF=24,DEF={a:.95,b:[.03,.015,.02,.01,.04,0,.05,.04,0,0,0,.03,-.03,0,0,0,.02,-.02],f:[.28,.14,.175,.105,.21,0,.25,.2,0,0,0,.1,-.15,0,.05,0,.1,-.1]};
 const kind=c=>/TROT|ATTELE|MONTE/.test((c.specialite||"")+(c.discipline||""))?"T":/PLAT/.test((c.specialite||"")+(c.discipline||""))?"P":"O";
+// Terrain : 1 bon, 2 souple, 3 lourd, 0 inconnu ou piste en sable
+const ter=c=>{if(c.g!==undefined)return c.g;const v=parseFloat(String(c.penetrometre?.valeurMesure??"").replace(",","."));return v>0?v<3.4?1:v<4.1?2:3:0};
+// Dernières courses de chaque partant : [jour, distance, hippodrome, place (0 si non classé), partants, secondes au km (trot), discipline]
+const HA=["VINCENNES","ENGHIEN","TOULOUSE","BORELY","VIVAUX","LIONDANGERS","ANGERS","NANCY","PARILLY","SOIE","CLAIREFONTAINE","DEAUVILLE","MICHEL","BOUSCAT","BORDEAUX","TESTE","VIRE","LONGCHAMP"];
+const hn=x=>{const n=String(x||"").normalize("NFD").toUpperCase().replace(/[^A-Z/' ]/g,"").replace(/^HIPPODROME (DE |DU |DES |D')?/,"").replace(/^(LE|LA|LES) /,"").replace("/"," SUR ").replace(/[^A-Z]/g,""),a=HA.find(k=>n.includes(k));return a==="BOUSCAT"?"BORDEAUX":a||n},dayN=t=>Math.floor((t+72e5)/864e5);
+function runs(j){const o={};for(const p of j?.participants||[])o[p.numPmu]=(p.coursesCourues||[]).map(c=>{const m=(c.participants||[]).find(x=>x.itsHim)||{},v=m.reductionKilometrique||0;
+  return[dayN(c.date),m.distanceParcourue||c.distance||0,hn(c.hippodrome),m.place?.place||0,c.nbParticipants||0,v>3e4?v/1e3:v>1e4?60+(v-1e4)/100:v/100,(c.discipline||"")[0]||""]});return o}
+// Repos et aptitudes : positif si le cheval fait mieux que d'habitude dans ces conditions
+function past(k,c,G){const D=dayN(c.t||c.heureDepart),R=(k||[]).filter(x=>x[0]<D),o={d:null,z:[0,0,0,0,0],v:null};if(!R.length)return o;
+  const sc=x=>x[3]?1-(x[3]-1)/Math.max(x[4]-1,4):0,mo=R.reduce((s,x)=>s+sc(x),0)/R.length,h=c.h,g=ter(c),m=f=>{const a=R.filter(f);return a.reduce((s,x)=>s+sc(x)-mo,0)/(a.length+2)};
+  o.d=D-Math.max(...R.map(x=>x[0]));o.z=[o.d>=60?1:0,o.d<8?1:0,c.distance?m(x=>Math.abs(x[1]/c.distance-1)<=.08):0,m(x=>x[2]===h),g?m(x=>G?.[x[2]+x[0]]===g):0];
+  const v=R.filter(x=>x[5]>50&&x[5]<100&&x[6]===(c.discipline||"")[0]).map(x=>x[5]).sort((a,b)=>a-b).slice(0,2);if(v.length)o.v=-v.reduce((a,b)=>a+b)/v.length;return o}
 const ae=(st,n)=>{const v=st&&st[n];return v?Math.log((v[0]+8)/(v[1]+8)):0};
 const clip=(x,m)=>Math.max(-m,Math.min(m,x));
 function feats(ps,c,st){c=c||{};
-  const L=ps.filter(p=>p.statut==="PARTANT").map(p=>{
+  const L=ps.filter(p=>p.statut==="PARTANT").map(p=>{const pa=past(p.k,c,st?.g);
     const m=music(p.musique),od=p.dernierRapportDirect?.rapport||p.dernierRapportReference?.rapport||null,ref=p.dernierRapportReference?.rapport,nc=p.nombreCourses||0,G=p.gainsParticipant||{};
     let fs=0,fw=0;m.forEach((x,i)=>{const w=.8**i;fs+=w*(x>10?0:(11-x)/10);fw+=w});
     const lt={ATTELE:"a",MONTE:"m",PLAT:"p",HAIE:"h",STEEPLECHASE:"s",CROSS:"c"}[c.discipline]||"",own=[...String(p.musique||"").replace(/\([^)]*\)/g,"").matchAll(/([0-9A-Z])([a-z])/g)].filter(x=>x[2]===lt).slice(0,5).map(x=>/[1-9]/.test(x[1])?(11-x[1])/10:0);
-    return{n:p.numPmu,nom:p.nom,jock:p.driver||"",ent:p.entraineur||"",mus:p.musique||"inédit",m,od,mv:od&&ref?od/ref-1:0,nc,av:p.avisEntraineur,oa:p.ordreArrivee,pl:((p.nombrePlaces||0)+3)/(nc+10),jx:ae(st?.j,p.driver),tx:ae(st?.t,p.entraineur),d4:/DEFERRE_ANTERIEURS_POSTERIEURS/.test(p.deferre||""),
-      raw:{0:(fs+.8)/(fw+2),1:((p.nombreVictoires||0)+1)/(nc+10),2:((p.nombrePlaces||0)+3)/(nc+10),3:Math.log1p((G.gainsCarriere||0)/(nc+3)),8:p.handicapPoids||null,9:p.placeCorde||null,12:p.handicapDistance||null,13:p.age||null,14:Math.log1p(G.gainsAnneeEnCours||0),16:own.length?(own.reduce((a,b)=>a+b,0)+.8)/(own.length+2):.4,17:m.filter(x=>x===12).length/(m.length+2)},oe:p.oeilleres&&p.oeilleres!=="SANS_OEILLERES"?1:0}});
+    return{n:p.numPmu,nom:p.nom,jock:p.driver||"",ent:p.entraineur||"",mus:p.musique||"inédit",m,od,mv:od&&ref?od/ref-1:0,nc,av:p.avisEntraineur,oa:p.ordreArrivee,pl:((p.nombrePlaces||0)+3)/(nc+10),jx:ae(st?.j,p.driver),tx:ae(st?.t,p.entraineur),pa,d4:/DEFERRE_ANTERIEURS_POSTERIEURS/.test(p.deferre||""),
+      raw:{0:(fs+.8)/(fw+2),1:((p.nombreVictoires||0)+1)/(nc+10),2:((p.nombrePlaces||0)+3)/(nc+10),3:Math.log1p((G.gainsCarriere||0)/(nc+3)),8:p.handicapPoids||null,9:p.placeCorde||null,12:p.handicapDistance||null,13:p.age||null,14:Math.log1p(G.gainsAnneeEnCours||0),16:own.length?(own.reduce((a,b)=>a+b,0)+.8)/(own.length+2):.4,17:m.filter(x=>x===12).length/(m.length+2),23:pa.v},oe:p.oeilleres&&p.oeilleres!=="SANS_OEILLERES"?1:0}});
   if(!L.length)return null;
   L.forEach(x=>x.z=Array(NF).fill(0));
-  for(const k of [0,1,2,3,8,9,12,13,14,16,17]){const v=L.map(x=>x.raw[k]).filter(x=>x!==null);if(v.length<L.length*.8)continue;const a=v.reduce((s,x)=>s+x,0)/v.length,sd=Math.sqrt(v.reduce((t,x)=>t+(x-a)**2,0)/v.length);if(sd>1e-9)L.forEach(x=>{if(x.raw[k]!==null)x.z[k]=clip((x.raw[k]-a)/sd,3)})}
-  L.forEach(x=>{const z=x.z;z[4]=x.av==="POSITIF"?1:x.av==="NEGATIF"?-1:0;z[5]=clip(Math.log(1+x.mv),1);z[6]=clip(x.jx,1);z[7]=clip(x.tx,1);z[10]=c.distance&&c.distance<1500?z[9]:0;z[11]=x.d4?1:0;z[15]=x.oe;delete x.raw;x.s=dot(DEF.f,z)});
+  for(const k of [0,1,2,3,8,9,12,13,14,16,17,23]){const v=L.map(x=>x.raw[k]).filter(x=>x!==null);if(v.length<L.length*.8)continue;const a=v.reduce((s,x)=>s+x,0)/v.length,sd=Math.sqrt(v.reduce((t,x)=>t+(x-a)**2,0)/v.length);if(sd>1e-9)L.forEach(x=>{if(x.raw[k]!==null)x.z[k]=clip((x.raw[k]-a)/sd,3)})}
+  L.forEach(x=>{const z=x.z;z[4]=x.av==="POSITIF"?1:x.av==="NEGATIF"?-1:0;z[5]=clip(Math.log(1+x.mv),1);z[6]=clip(x.jx,1);z[7]=clip(x.tx,1);z[10]=c.distance&&c.distance<1500?z[9]:0;z[11]=x.d4?1:0;z[15]=x.oe;x.pa.z.forEach((v,i)=>z[18+i]=v);delete x.raw;x.s=dot(DEF.f,z)});
   return L}
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
 function soft(v){const m=Math.max(...v),e=v.map(x=>Math.exp(x-m)),t=e.reduce((a,b)=>a+b,0);return e.map(x=>x/t)}
 function rankRace(ps,c,M){
-  const L=feats(ps,c,M&&{j:M.j,t:M.t});if(!L)return null;const W=M?.ty?.[kind(c||{})]||DEF,odds=L.filter(x=>x.od).length>=L.length*.8;
+  const L=feats(ps,c,M&&{j:M.j,t:M.t,g:M.g});if(!L)return null;const W=M?.ty?.[kind(c||{})]||DEF,odds=L.filter(x=>x.od).length>=L.length*.8;
   if(odds){const t=L.reduce((s,x)=>s+1/(x.od||80),0);L.forEach(x=>x.pm=1/(x.od||80)/t)}
   soft(L.map(x=>odds?W.a*Math.log(x.pm)+dot(W.b,x.z):dot(W.f,x.z))).forEach((p,i)=>L[i].p=p);
   L.sort((a,b)=>b.p-a.p);
@@ -309,7 +322,7 @@ async function server(force){if(S.sb)return S.sb;if(!force&&Date.now()-(S.sat||0
 S.model=get("srvm",null);["hist","hdays","model"].forEach(k=>{try{localStorage.removeItem("tdm_"+k)}catch(e){}});
 function engine(){const M=S.model,nm={P:"Plat",T:"Trot",O:"Obstacle"},h=S.srvh,ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<60?m+" min":m<2880?Math.round(m/60)+" h":Math.round(m/1440)+" jours"};
   return `<h2>Robot jour et nuit</h2><div class="card">${h?`<p><b class="${Date.now()-h.at<3*36e5?"ok":"ko"}">${Date.now()-h.at<3*36e5?"Actif":"En retard"}</b>, dernier passage il y a ${ago(h.at)}.</p>`:`<p><b>Pas encore démarré.</b></p>`}<p>${S.srv?`Sports : ${S.srv.list.length} matchs suivis, dernier relevé il y a ${ago(S.srv.at)}.`:S.kbad?`<span class="ko">Sports : la clé de GitHub n'est pas la même que celle de Flair.</span>`:`<span class="warn">Sports : en attente de ta clé sur GitHub.</span>`}</p></div>
-  <h2>Moteur hippique</h2><div class="card">${M?`<h3>${nf(M.n,0)} courses étudiées, ${M.days} jours</h3>${["P","T","O"].filter(k=>M.ty[k]?.test).map(k=>{const w=M.ty[k],t=w.test;return `<details data-k="mo${k}"><summary>${nm[k]} : ${t.roi>0?"positif sur ce contrôle":"perdant, ne pas miser"}</summary><p class="sm">${w.win?"Un peu plus précis que les cotes seules, avec tous les critères.":"Aucun critère ne fait mieux que les cotes : le moteur les suit."}</p><table><tr><td>Courses de contrôle</td><td>${t.n}</td></tr><tr><td>Premier choix gagnant</td><td>${pc(t.t1)}</td></tr><tr><td>Favori du PMU gagnant</td><td>${pc(t.fv)}</td></tr><tr><td>Gagnant dans mes 3 premiers</td><td>${pc(t.t3)}</td></tr><tr><td>Chevaux du top 5 trouvés</td><td>${nf(t.q,1)} sur 5</td></tr><tr><td>ROI du premier choix</td><td class="${t.roi>0?"ok":"ko"}">${sg(t.roi)}</td></tr>${t.nv?`<tr><td>ROI des chevaux sous-estimés (${t.nv})</td><td class="${t.rv>0?"ok":"ko"}">${sg(t.rv)}</td></tr>`:""}</table></details>`}).join("")}<p class="mut">Contrôle fait sur des courses jamais vues, aux cotes finales. Le moteur garde ses critères seulement s'ils battent les cotes.</p>`:`<p>Le robot étudie les archives. Résultats bientôt.</p>`}</div>`}
+  <h2>Moteur hippique</h2><div class="card">${M?`<h3>${nf(M.n,0)} courses étudiées, ${M.days} jours</h3>${["P","T","O"].filter(k=>M.ty[k]?.test).map(k=>{const w=M.ty[k],t=w.test;return `<details data-k="mo${k}"><summary>${nm[k]} : ${t.roi>0?"positif sur ce contrôle":"perdant, ne pas miser"}</summary><p class="sm">${w.win?`Plus précis que les cotes seules, gain confirmé sur ${w.ok||"?"} périodes sur 5.`:"Aucun avantage prouvé sur les cotes : le moteur les suit."}</p><table><tr><td>Courses de contrôle</td><td>${t.n}</td></tr><tr><td>Premier choix gagnant</td><td>${pc(t.t1)}</td></tr><tr><td>Favori du PMU gagnant</td><td>${pc(t.fv)}</td></tr><tr><td>Gagnant dans mes 3 premiers</td><td>${pc(t.t3)}</td></tr><tr><td>Chevaux du top 5 trouvés</td><td>${nf(t.q,1)} sur 5</td></tr><tr><td>ROI du premier choix</td><td class="${t.roi>0?"ok":"ko"}">${sg(t.roi)}</td></tr>${t.nv?`<tr><td>ROI des chevaux sous-estimés (${t.nv})</td><td class="${t.rv>0?"ok":"ko"}">${sg(t.rv)}</td></tr>`:""}</table></details>`}).join("")}<p class="mut">Contrôle fait sur des courses jamais vues, aux cotes finales. Le moteur garde ses critères seulement s'ils battent nettement les cotes, sur au moins 4 périodes sur 5.</p>`:`<p>Le robot étudie les archives. Résultats bientôt.</p>`}</div>`}
 
 function unord(ps){let t=0;const rec=(left,rem,p)=>{if(!left.length){t+=p;return}left.forEach((x,i)=>rec(left.filter((_,j)=>j!==i),rem-x,p*x/rem))};rec(ps,1,1);return t}
 function why(x,N){const a=[],b=[],l3=x.m.filter(v=>v<=3).length,dis=x.m.filter(v=>v===12).length,z0=x.m.filter(v=>v===11).length;
@@ -322,6 +335,9 @@ function why(x,N){const a=[],b=[],l3=x.m.filter(v=>v<=3).length,dis=x.m.filter(v
   if(x.fr<=3)a.push(`${x.fr}${x.fr===1?"er":"e"} sur la forme et la régularité`);
   if(dis)b.push(`${dis} disqualification${dis>1?"s":""} ou arrêt${dis>1?"s":""} récemment`);
   if(z0>=3)b.push(`${z0} fois au-delà de la 10e place récemment`);
+  const Z=x.pa?.z||[],D=x.pa?.d;if(Z[2]>.12)a.push("à l'aise sur cette distance");if(Z[3]>.12)a.push("à l'aise sur cet hippodrome");if(Z[4]>.12)a.push("à l'aise sur ce terrain");
+  if(Z[2]<-.12)b.push("moins bon sur cette distance");if(Z[3]<-.12)b.push("moins bon sur cet hippodrome");if(Z[4]<-.12)b.push("moins bon sur ce terrain");
+  if(D>=60)b.push(`pas couru depuis ${D} jours`);else if(D&&D<8)b.push(`a couru il y a ${D} jour${D>1?"s":""}`);
   if(x.mv>=.25)b.push(`délaissé : sa cote monte de ${pc(x.mv)}`);
   if(x.av==="NEGATIF")b.push("avis négatif de l'entraîneur");
   if(x.nc<8)b.push("peu de courses, donc peu de recul");
@@ -330,7 +346,7 @@ function why(x,N){const a=[],b=[],l3=x.m.filter(v=>v<=3).length,dis=x.m.filter(v
 async function loadHip(){
   const old=S.hip.cs?S.hip:null;if(!old){S.hip={load:1};draw()}
   try{const prog=async d=>{const cs=[],j=await api("/pmu/"+d);
-      for(const r of j.programme.reunions||[])for(const c of r.courses||[])cs.push({...c,R:c.numReunion||r.numOfficiel,C:c.numOrdre,hip:r.hippodrome?.libelleCourt||r.hippodrome?.libelleLong||""});
+      for(const r of j.programme.reunions||[])for(const c of r.courses||[])cs.push({...c,R:c.numReunion||r.numOfficiel,C:c.numOrdre,h:hn(r.hippodrome?.libelleLong),hip:r.hippodrome?.libelleCourt||r.hippodrome?.libelleLong||""});
       return cs.sort((a,b)=>a.heureDepart-b.heureDepart)};
     let d=pdate(Date.now()),cs=await prog(d),dem=false;
     if(cs.length&&cs.every(c=>c.heureDepart<Date.now()-6e5))try{const d2=pdate(Date.now()+864e5),c2=await prog(d2);if(c2.length){d=d2;cs=c2;dem=true}}catch(e){}
@@ -342,7 +358,7 @@ async function loadHip(){
 }
 const course=id=>S.hip.cs?.find(c=>c.R+"-"+c.C===id);
 async function loadRace(id){const c=course(id);if(!c)return;if(!S.model)await server();
-  try{const j=await api(`/pmu/${S.hip.d}/R${c.R}/C${c.C}/participants`);const a=analyseRace(j.participants||[],c);if(!a)throw Error("Partants pas encore publiés.");S.hip.an[id]=a;
+  try{const j=await api(`/pmu/${S.hip.d}/R${c.R}/C${c.C}/participants`),k=runs(await api(`/pmu/${S.hip.d}/R${c.R}/C${c.C}/performances-detaillees/pretty`).catch(()=>null));(j.participants||[]).forEach(p=>p.k=k[p.numPmu]);const a=analyseRace(j.participants||[],c);if(!a)throw Error("Partants pas encore publiés.");S.hip.an[id]=a;
     if(id===S.hip.q&&a.odds&&Date.now()<c.heureDepart){const J=get("auto",[]).filter(x=>x.id!==S.hip.d+id);J.push({id:S.hip.d+id,k:"hip",d:S.hip.d,R:c.R,C:c.C,t:c.heureDepart,lab:c.libelle,pick:a.top[0].n+" "+a.top[0].nom,n:a.top[0].n,sel:a.top.map(x=>x.n),c:a.top[0].od});set("auto",J)}
   }catch(e){S.hip.an[id]={err:e.message}}}
 const low=t=>String(t||"").toLowerCase();
@@ -359,7 +375,7 @@ function raceView(id){const c=course(id),a=S.hip.an?.[id];if(!c)return"";
     ${st}${a.odds?"":`<p class="note"><b>Classement provisoire.</b> Les cotes ne sont pas ouvertes : il repose sur la forme seule. Actualise 30 minutes avant le départ.</p>`}</article>`;
   h+=`<div class="card"><h3>${esc(lec[0].toUpperCase()+lec.slice(1))}</h3>${until(c.heureDepart)?`<p class="mut">${until(c.heureDepart)}</p>`:""}${t?`<p class="mut">Chance estimée dans le désordre : tiercé 1 sur ${nf(1/unord(T.slice(0,3).map(x=>x.p)),0)}${q?`, quinté 1 sur ${nf(1/unord(T.slice(0,5).map(x=>x.p)),0)}`:""}.</p><p><b>Mise conseillée : 0 €.</b> Sur ces paris, la part gardée par le PMU est trop lourde pour espérer gagner dans la durée.</p>`:""}<button class="btn alt jb" data-bet="${esc(JSON.stringify({k:"hip",ty:t?"Tiercé":"Simple gagnant",lab:`${c.hip} R${c.R}C${c.C} : ${T.slice(0,t?3:1).map(x=>x.n).join("-")}`}))}">J'ai joué cette course</button></div>`;
   h+=`<h2>Cheval par cheval</h2><div class="list">${T.map((x,i)=>{const w=why(x,a.L.length);return `<details data-k="h${id}-${x.n}" id="h${x.n}"><summary><span class="no ${i<3?"t":""}">${x.n}</span><span style="min-width:0"><span class="nm">${esc(low(x.nom))}</span><span class="pb" style="display:block"><i style="width:${Math.max(3,x.p/T[0].p*100)}%"></i></span></span><b class="r">${pc(x.p)}</b></summary><div class="in">${x.n===a.out?`<p><b>Outsider à surveiller</b></p>`:""}${w.a.length?`<p class="ok"><b>Pour :</b> ${esc(w.a.join(", "))}.</p>`:""}${w.b.length?`<p class="ko"><b>Contre :</b> ${esc(w.b.join(", "))}.</p>`:""}${!w.a.length&&!w.b.length?`<p>Profil moyen, sans signal marqué.</p>`:""}<p class="mut">${x.od?`Cote ${nf(x.od,1)}. `:""}Musique ${esc(x.mus)}. ${esc(x.jock)}, entraîneur ${esc(x.ent)}.</p></div></details>`}).join("")}</div>
-  <div class="list"><details data-k="all${id}"><summary style="display:flex;color:var(--blue)">Tous les partants</summary><table><tr><th>Cheval</th><th>Cote</th><th>Forme</th><th>Gagnant</th></tr>${a.L.map(x=>`<tr><td>${x.n} ${esc(low(x.nom))}</td><td>${x.od?nf(x.od,1):"-"}</td><td>${x.fr}e</td><td>${pc(x.p,1)}</td></tr>`).join("")}</table><p class="mut">Le calcul utilise les cotes, la forme, la régularité, les gains, le jockey, l'entraîneur, le poids, la corde, la ferrure et le recul. L'état du terrain n'est pas pris en compte.</p></details></div>`;
+  <div class="list"><details data-k="all${id}"><summary style="display:flex;color:var(--blue)">Tous les partants</summary><table><tr><th>Cheval</th><th>Cote</th><th>Forme</th><th>Gagnant</th></tr>${a.L.map(x=>`<tr><td>${x.n} ${esc(low(x.nom))}</td><td>${x.od?nf(x.od,1):"-"}</td><td>${x.fr}e</td><td>${pc(x.p,1)}</td></tr>`).join("")}</table><p class="mut">Le calcul utilise les cotes, la forme, la régularité, les gains, le jockey, l'entraîneur, le poids, la corde, la ferrure, le recul, le repos, l'hippodrome, la distance, le terrain et la vitesse au kilomètre.</p></details></div>`;
   return h}
 
 /* ---------- TRADING ---------- */
