@@ -41,13 +41,13 @@ function fit(D,mode,lam){ // mode : "m" cote seule, "x" cote + critères, "f" cr
       for(let i=a;i<b;i++){const q=(i===win[n]?1:0)-p[i]/t;for(const k of on)g[k]+=q*X[i*K+k]}a=b}
     for(const k of on){const q=g[k]/D.length;m[k]=.9*m[k]+.1*q;v[k]=.99*v[k]+.01*q*q;w[k]+=.03/(1+it/80)*(m[k]/(1-.9**it))/(Math.sqrt(v[k]/(1-.99**it))+1e-8)}}
   return w}
-function ev(D,w){const l=[];let t1=0,t3=0,fv=0,q=0,roi=0,nv=0,rv=0;for(const r of D){const p=E.soft(r.x.map(z=>E.dot(w,z))),o=p.map((_,i)=>i).sort((a,b)=>p[b]-p[a]);l.push(-Math.log(p[r.y]));if(o[0]===r.y){t1++;roi+=r.o[r.y]}if(o.slice(0,3).includes(r.y))t3++;if(r.o[r.y]===Math.min(...r.o))fv++;q+=o.slice(0,5).filter(i=>r.oa[i]<=5).length;p.forEach((x,i)=>{if(x*r.o[i]>1.1&&r.o[i]<=20){nv++;if(i===r.y)rv+=r.o[i]}})}
-  const n=D.length;return{l,s:{n,ll:l.reduce((a,b)=>a+b,0)/n,t1:t1/n,t3:t3/n,fv:fv/n,q:q/n,roi:roi/n-1,nv,rv:nv?rv/nv-1:0}}}
+function ev(D,w){const l=[];let t1=0,t3=0,fv=0,q=0,roi=0,nv=0,rv=0,r2=0;for(const r of D){const p=E.soft(r.x.map(z=>E.dot(w,z))),o=p.map((_,i)=>i).sort((a,b)=>p[b]-p[a]);l.push(-Math.log(p[r.y]));if(o[0]===r.y){t1++;roi+=r.o[r.y]}if(o.slice(0,3).includes(r.y))t3++;if(r.o[r.y]===Math.min(...r.o))fv++;q+=o.slice(0,5).filter(i=>r.oa[i]<=5).length;p.forEach((x,i)=>{if(x*r.o[i]>1&&r.o[i]<=20){nv++;if(i===r.y){rv+=r.o[i];r2+=r.o[i]**2}}})}
+  const n=D.length;return{l,s:{n,ll:l.reduce((a,b)=>a+b,0)/n,t1:t1/n,t3:t3/n,fv:fv/n,q:q/n,roi:roi/n-1,nv,rv:nv?rv/nv-1:0,r2}}}
 // Contrôle strict : 5 périodes successives, chacune jugée par un moteur qui n'a vu que les courses d'avant.
 // Les critères ne sont gardés que si le gain est net (t > 2,33) et présent sur au moins 4 périodes sur 5.
 function control(D){const n=D.length,h=Math.floor(n*.5),g=Math.floor(n*.4),lam=[80,300,1000].map(l=>[ev(D.slice(g,h),fit(D.slice(0,g),"x",l)).s.ll,l]).sort((x,y)=>x[0]-y[0])[0][1],F=[];
   for(let i=0;i<5;i++){const a=Math.floor(n*(.5+i*.1)),b=Math.floor(n*(.6+i*.1)),tr=D.slice(0,a),te=D.slice(a,b);F.push([ev(te,fit(tr,"m",lam)),ev(te,fit(tr,"x",lam))])}
-  const pool=k=>{const s=F.map(f=>f[k].s),N=s.reduce((t,x)=>t+x.n,0),nv=s.reduce((t,x)=>t+x.nv,0),o={n:N};for(const q of["ll","t1","t3","fv","q","roi"])o[q]=s.reduce((t,x)=>t+x[q]*x.n,0)/N;o.nv=nv;o.rv=nv?s.reduce((t,x)=>t+x.rv*x.nv,0)/nv:0;return o};
+  const pool=k=>{const s=F.map(f=>f[k].s),N=s.reduce((t,x)=>t+x.n,0),nv=s.reduce((t,x)=>t+x.nv,0),o={n:N};for(const q of["ll","t1","t3","fv","q","roi"])o[q]=s.reduce((t,x)=>t+x[q]*x.n,0)/N;o.nv=nv;o.rv=nv?s.reduce((t,x)=>t+x.rv*x.nv,0)/nv:0;const S2=s.reduce((t,x)=>t+x.r2,0);o.re=nv?1.96*Math.sqrt(Math.max(0,S2/nv-(o.rv+1)**2)/nv):0;return o};
   const gs=F.map(([m,x])=>m.s.ll-x.s.ll),d=F.flatMap(([m,x])=>m.l.map((v,i)=>v-x.l[i])),mu=d.reduce((s,x)=>s+x,0)/d.length,sd=Math.sqrt(d.reduce((s,x)=>s+(x-mu)**2,0)/(d.length-1)),t=mu/(sd/Math.sqrt(d.length)),ok=gs.filter(x=>x>0).length;
   return{lam,t,ok,gs,win:t>2.33&&ok>=4,mk:pool(0),md:pool(1)}}
 function train(){const{X,st}=prep(),ty={};
@@ -62,7 +62,7 @@ async function today(){const M=rd("model.json",null),H=rd("hip.json",{J:[]}),J=H
   for(const r of(p?.programme?.reunions||[]).filter(FR))for(const c of r.courses||[]){const R=c.numReunion||r.numOfficiel,q=E.has(c,"QUINTE_PLUS"),id=d+R+"-"+c.numOrdre,dt=c.heureDepart-now;if(dt<12e4||dt>42*6e4)continue;
     try{const u=`${d}/R${R}/C${c.numOrdre}/`,[P,b]=await Promise.all([pmu(u+"participants"),pmu(u+"performances-detaillees/pretty").catch(()=>null)]),k=E.runs(b),a=E.rankRace((P?.participants||[]).map(p=>({...p,k:k[p.numPmu]})),{...c,h:E.hn(r.hippodrome?.libelleLong)},M);if(!a?.odds)continue;const base={d,R,C:c.numOrdre,t:c.heureDepart,lab:c.libelle};
       if(q){const i=J.findIndex(x=>x.id===id),o={id,k:"hip",...base,pick:a.top[0].n+" "+a.top[0].nom,n:a.top[0].n,sel:a.top.map(x=>x.n),c:a.top[0].od};i<0?J.push(o):J[i].r===undefined&&(J[i]=o)}
-      if(a.win)for(const x of a.L)if(x.od&&x.p*x.od>1.15&&x.od<=20&&!J.some(y=>y.id===id+"v"+x.n))J.push({id:id+"v"+x.n,k:"hipv",...base,pick:x.n+" "+x.nom,n:x.n,sel:[x.n],c:x.od})}catch(e){console.log("course",id,e.message)}}
+      if(a.win)for(const x of a.L)if(x.od&&x.p*x.od>1&&x.od<=20&&!J.some(y=>y.id===id+"v"+x.n))J.push({id:id+"v"+x.n,k:"hipv",...base,pick:x.n+" "+x.nom,n:x.n,sel:[x.n],c:x.od})}catch(e){console.log("course",id,e.message)}}
   const w=J.filter(x=>x.r===undefined&&now>x.t+36e5),by={};for(const x of w)(by[`${x.d}/R${x.R}/C${x.C}`]||=[]).push(x);
   for(const u in by)try{const P=(await pmu(u+"/participants"))?.participants||[],o=P.filter(x=>x.ordreArrivee).sort((a,b)=>a.ordreArrivee-b.ordreArrivee).map(x=>x.numPmu);if(o.length<3)continue;
     for(const x of by[u]){const h=P.find(y=>y.numPmu===x.n);x.res=o.slice(0,5).join("-");if(x.k==="hip"){x.q=o.slice(0,5).filter(n=>x.sel.slice(0,5).includes(n)).length;x.t3=o.slice(0,3).every(n=>x.sel.slice(0,3).includes(n))}x.r=!h||h.statut!=="PARTANT"?0:h.ordreArrivee===1?(h.dernierRapportDirect?.rapport||x.c)-1:-1}}catch(e){console.log("arrivée",u,e.message)}
