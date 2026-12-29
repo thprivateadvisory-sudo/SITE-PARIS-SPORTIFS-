@@ -192,7 +192,7 @@ function verdict(M,g=gate()){
     if(stop)return{...o,k:"n",tag:"Stop pour aujourd'hui",why:stop};
     if(st<=0)return{...o,k:"t",tag:"Bonne cote",why:full};
     return g.ok?{...o,k:"y",tag:"Joue",why:`Mise ${nf(st)} € maximum. Pas en dessous d'une cote de ${nf(need(m,i))}.`}:{...o,k:"t",tag:"Bonne cote",why:`Petite mise : ${nf(st)} € maximum. ${g.why} Pas en dessous d'une cote de ${nf(need(m,i))}.`}}
-  const fi=M.fi,p=M.p[fi],e=M.edge?M.edge[fi]:null,o={m:M,i:fi,st:0},pay=e!==null&&e<0?` À cette cote : ${lose(e)}.`:"";
+  const fi=M.fi,p=M.p[fi],e=M.edge?M.edge[fi]:null,o={m:M,i:fi,st:0},pay=e!==null&&e<0?` À cette cote : ${lose(e)}. Rentable à partir de ${nf(need(M,fi))}.`:"";
   if(p<(M.two?.55:.5))return{...o,k:"s",tag:"Trop serré, passe",why:"Aucune équipe ne se détache."+pay};
   if(stop)return{...o,k:"n",tag:"Stop pour aujourd'hui",why:stop};
   const k=p>=.6?"p":"r",tag=p>=.75?"Gros favori":k==="p"?"Favori net":"Choix risqué";
@@ -219,7 +219,7 @@ function shield(){if(!S.foot.list)return"";
   if(stop)return `<div class="card vd n"><div class="mut">Mes choix du jour</div><div class="vv r">Stop pour aujourd'hui</div><p>${esc(stop.why)}</p></div>`;
   if(!l.length)return `<div class="card"><h3>Mes choix du jour</h3><p>${up.length?`${up.length} matchs analysés, aucun favori net dans les 24 heures.`:"Aucun match dans les 48 heures."}</p></div>`;
   const sure=l.every(o=>o.k==="y");
-  return `<div class="card"><div class="row"><h3 class="big r">Mes choix du jour</h3><span class="mut">${up.length} matchs analysés</span></div>${l.map((o,n)=>`<div class="pk vd ${o.k}"><div class="row"><span><span class="tag">${o.tag}</span><b class="pn">${n+1}. ${esc(wins(o.m,o.i))}</b></span><span class="cote r">${nf(o.m.bet[o.i])}</span></div><div class="mut">${esc(o.m.home)} - ${esc(o.m.away)}, ${dh(o.m.t)}</div><p class="sm"><b>${pc(o.m.p[o.i])} de chances${esc(chez(o.m,o.i))}.</b> ${esc(o.why)}</p>${jbtn(o.m,o.i)}</div>`).join("")}${sure?"":`<p class="mut">Ce sont les choix les plus solides, pas des gains assurés : tant que rien n'est prouvé, joue petit et un par un, sans combiné.</p>`}</div>`}
+  return `<div class="card"><div class="row"><h3 class="big r">Mes choix du jour</h3><span class="mut">${up.length} matchs analysés</span></div>${l.map((o,n)=>`<div class="pk vd ${o.k}"><div class="row"><span><span class="tag">${o.tag}</span><b class="pn">${n+1}. ${esc(wins(o.m,o.i))}</b></span><span class="cote r">${nf(o.m.bet[o.i])}</span></div><div class="mut">${esc(o.m.home)} - ${esc(o.m.away)}, ${dh(o.m.t)}</div><p class="sm"><b>${pc(o.m.p[o.i])} de chances, meilleure cote${esc(chez(o.m,o.i))}.</b> ${esc(o.why)}</p>${jbtn(o.m,o.i)}</div>`).join("")}${sure?"":`<p class="mut">Ce sont les choix les plus solides, pas des gains assurés : tant que rien n'est prouvé, joue petit et un par un, sans combiné.</p>`}</div>`}
 // Rythme calé sur les crédits restants du mois, pour analyser en continu sans tomber à zéro
 function every(){const q=+get("quota",500),n=new Date(),left=new Date(n.getFullYear(),n.getMonth()+1,1)-n,days=Math.max(1,left/864e5),day=Math.max(1,(q-30)*.7/days);
   return Math.min(12*36e5,Math.max(3e5,6*36e5*(get("cost",6)||1)/day))}
