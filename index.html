@@ -185,18 +185,16 @@ function gate(){const d=get("auto",[]).filter(j=>j.k==="foot"&&typeof j.r==="num
   if(roi<=0||clv<=0)return{ok:false,test:true,n,clv,cv:cv.length,why:"Les résultats du moteur ne justifient pas de miser."};
   return{ok:true,n,clv,cv:cv.length,left:cfg.bf-lost}}
 const stake=(m,g=gate())=>g.ok&&m.good?floor2(Math.min(bank()*m.k/4,bank()*.01,room(),g.left)):0;
-// Verdict unique d'un match : y = joue, t = bonne cote à confirmer, p = favori, r = risqué, s = trop serré, n = stop
+// Verdict unique d'un match : y = joue, t = bonne cote à confirmer, p = favori, r = risqué, s = trop serré
 const lose=e=>`${nf(-e*10)} € perdus en moyenne pour 10 € joués`;
 const cap=(g,x=.01)=>g.ok||g.test?floor2(Math.min(bank()*x,room(),Math.max(0,cfg.bf+net(reals("foot"))))):0;
 function verdict(M,g=gate()){
-  const m=best(M),i=m.bi,stop=!g.ok&&!g.test?g.why:"",full="Limite du jour atteinte : ne mise plus rien aujourd'hui.";
+  const m=best(M),i=m.bi,full="Limite atteinte : pas de mise proposée.";
   if(m.good){const st=stake(m,g)||cap(g,.005),o={m,i,st};
-    if(stop)return{...o,k:"n",tag:"Stop pour aujourd'hui",why:stop};
     if(st<=0)return{...o,k:"t",tag:"Bonne cote",why:full};
     return g.ok?{...o,k:"y",tag:"Joue",why:`Mise ${nf(st)} € maximum. Pas en dessous d'une cote de ${nf(need(m,i))}.${ail(m,i)}`}:{...o,k:"t",tag:"Bonne cote",why:`Petite mise : ${nf(st)} € maximum. ${g.why} Pas en dessous d'une cote de ${nf(need(m,i))}.${ail(m,i)}`}}
   const fi=M.fi,p=M.p[fi],e=M.edge?M.edge[fi]:null,o={m:M,i:fi,st:0},pay=e!==null&&e<0?` À cette cote : ${lose(e)}. Rentable à partir de ${nf(need(M,fi))}.${ail(M,fi)}`:"";
   if(p<(M.two?.55:.5))return{...o,k:"s",tag:"Trop serré, passe",why:"Aucune équipe ne se détache."+pay};
-  if(stop)return{...o,k:"n",tag:"Stop pour aujourd'hui",why:stop};
   const k=p>=.6?"p":"r",tag=p>=.75?"Gros favori":k==="p"?"Favori net":"Choix risqué";
   if(e===null)return{...o,k,tag,why:"Pas de cote française relevée pour ce match."};
   if(e>.15)return{...o,k:"s",tag:"Cote à vérifier",why:`${nf(M.bet[fi])}${chez(M,fi)} semble fausse ou périmée.`};
@@ -217,8 +215,7 @@ function seenM(){if(S.foot.list&&S.sm!==S.foot.at){S.sm=S.foot.at;const o=Object
   return get("vus",[]).filter(m=>m.t>Date.now()-432e5).sort((a,b)=>a.t-b.t)}
 function slipBar(){const e=$("#slip"),L=sel().filter(full),on=L.length&&S.tab!=="Suivi";e.hidden=!on;if(on){const c=prod(L);e.innerHTML=`<span><b>${L.length} match${L.length>1?"s":""}</b>${L.length>1&&c?`<br>cote totale ${nf(c)}`:L[0].c?`<br>cote ${esc(L[0].c)}`:""}</span><button type="button" class="x" data-slip="0">Vider</button><button type="button" class="ok2" data-slip="1">Noter ce pari</button>`}}
 function shield(){if(!S.foot.list)return"";
-  const g=gate(),up=S.foot.list.filter(m=>m.t>Date.now()),v=up.filter(m=>best(m).good).sort((a,b)=>best(b).k-best(a).k).slice(0,3),l=[...v,...picks(up).filter(m=>!v.includes(m))].slice(0,3).map(m=>verdict(m,g)),stop=l.find(o=>o.k==="n");
-  if(stop)return `<div class="card vd n"><div class="mut">Mes choix du jour</div><div class="vv r">Stop pour aujourd'hui</div><p>${esc(stop.why)}</p></div>`;
+  const g=gate(),up=S.foot.list.filter(m=>m.t>Date.now()),v=up.filter(m=>best(m).good).sort((a,b)=>best(b).k-best(a).k).slice(0,3),l=[...v,...picks(up).filter(m=>!v.includes(m))].slice(0,3).map(m=>verdict(m,g));
   if(!l.length)return `<div class="card"><h3>Mes choix du jour</h3><p>${up.length?`${up.length} matchs analysés, aucun favori net dans les 24 heures.`:"Aucun match dans les 48 heures."}</p></div>`;
   const sure=l.every(o=>o.k==="y");
   return `<div class="card"><div class="row"><h3 class="big r">Mes choix du jour</h3><span class="mut">${up.length} matchs analysés</span></div>${l.map((o,n)=>`<div class="pk vd ${o.k}"><div class="row"><span><span class="tag">${o.tag}</span><b class="pn">${n+1}. ${esc(wins(o.m,o.i))}</b></span><span class="cote r">${nf(o.m.bet[o.i])}</span></div><div class="mut">${esc(o.m.home)} - ${esc(o.m.away)}, ${dh(o.m.t)}</div><p class="sm"><b>${pc(o.m.p[o.i])} de chances, cote relevée${esc(chez(o.m,o.i))}.</b> ${esc(o.why)}</p>${jbtn(o.m,o.i)}</div>`).join("")}${sure?"":`<p class="mut">Ce sont les choix les plus solides, pas des gains assurés : tant que rien n'est prouvé, joue petit et un par un, sans combiné.</p>`}</div>`}
@@ -490,7 +487,7 @@ function betsView(){
   <div class="chips" role="group" aria-label="Activité">${[["paris","Tous les paris"],["foot","Sports"],["hip","Hippique"],["tr","Trading"]].map(([k,l])=>`<button data-bf="${k}" aria-pressed="${f===k}">${l}</button>`).join("")}</div>
   <div class="seg" role="group" aria-label="Période">${PER.map(([k,l])=>`<button data-bp="${k}" aria-pressed="${per===+k}">${l}</button>`).join("")}</div>
   ${S.nb?betForm():`<button class="btn wide" data-new="1">Ajouter un ${tr?"trade":"pari"}</button>`}
-  ${!tr?`<div class="card"><div class="row"><span>Misé aujourd'hui</span><b class="${day>mx+.001?"ko":""}">${nf(day)} € sur ${nf(mx)} €</b></div><div class="pb"><i style="width:${mx?Math.min(100,day/mx*100):100}%${day>mx+.001?";background:var(--red)":""}"></i></div>${day>mx+.001?`<p class="ko sm"><b>Limite du jour dépassée. On s'arrête là.</b></p>`:""}${["foot","hip"].filter(k=>-net(reals(k))>=(k==="foot"?cfg.bf:cfg.bh)).map(k=>`<p class="ko sm"><b>${KN[k]} : perte maximale de ${nf(k==="foot"?cfg.bf:cfg.bh,0)} € atteinte. On arrête cette activité.</b></p>`).join("")}</div>`:-net(reals("tr"))>=cfg.bt?`<p class="card ko"><b>Perte maximale de ${nf(cfg.bt,0)} € atteinte. On arrête le trading.</b></p>`:""}
+  ${!tr?`<div class="card"><div class="row"><span>Misé aujourd'hui</span><b class="${day>mx+.001?"ko":""}">${nf(day)} € sur ${nf(mx)} €</b></div><div class="pb"><i style="width:${mx?Math.min(100,day/mx*100):100}%${day>mx+.001?";background:var(--red)":""}"></i></div>${day>mx+.001?`<p class="ko sm"><b>Limite du jour dépassée.</b></p>`:""}${["foot","hip"].filter(k=>-net(reals(k))>=(k==="foot"?cfg.bf:cfg.bh)).map(k=>`<p class="ko sm"><b>${KN[k]} : perte maximale de ${nf(k==="foot"?cfg.bf:cfg.bh,0)} € atteinte.</b></p>`).join("")}</div>`:-net(reals("tr"))>=cfg.bt?`<p class="card ko"><b>Perte maximale de ${nf(cfg.bt,0)} € atteinte. On arrête le trading.</b></p>`:""}
   ${S.ok?`<p class="card" role="status"><b>${esc(S.ok)}</b><br><span class="mut">Rangé dans l'historique, plus bas.</span></p>`:""}${shown.length?`<h2>En cours (${shown.length})</h2>${shown.map(card).join("")}`:""}
   ${Object.keys(by).length&&!tr?`<h2>Par type de pari</h2><div class="card"><table><tr><th>Type</th><th>Joué</th><th>Récupéré</th><th>Résultat</th></tr>${Object.entries(by).map(([k,l])=>[k,sum(l)]).sort((a,b)=>b[1].m-a[1].m).map(([k,v])=>`<tr><td>${esc(k.split("|")[1])}<br><span class="mut">${KN[k.split("|")[0]]}, ${v.win} sur ${v.n}</span></td><td>${nf(v.m)}</td><td>${nf(v.g)}</td><td class="${col(v.r)}"><b>${eur(v.r)}</b></td></tr>`).join("")}</table></div>`:""}
   ${cv.length>2?`<h2>${f==="paris"||tr?"Évolution de la bankroll":"Évolution du résultat"}</h2><div class="card">${curve(cv)}</div>`:""}
@@ -537,10 +534,10 @@ function sportVerdict(b){if(b.m.alt?.tot===2.5&&/^(over|under)$/.test(b.pick))b=
   if(!b.odd&&m.at&&Date.now()-m.at>2*36e5)o.why.push(`Cote relevée à ${hm(m.at)} : vérifie-la avant de jouer.`);
   const e=c*p-1;o.e=e;if(m.mvb&&i===m.bi){o.v="Non";o.k="n";o.why.push("Le marché évolue contre ce choix, l'avantage disparaît.");return o}o.why.push(`La cote ${nf(c)} demande ${pc(1/c)} de réussite pour être à l'équilibre.`);
   if(e>.15){o.v="Non";o.k="n";o.why.push(`L'écart (${sg(e)}) est trop beau : cote périmée, info de dernière minute ou erreur. Vérifie avant tout.`)}
-  else if(!special&&!m.tot&&i===m.fi&&e<.02&&e>-.08&&p>=(m.two?.55:.5)){const w=verdict({...m,alt:null,good:false},g),mx=cap(g,p>=.6?.01:.005);if(w.k==="n"||mx<=0){o.v="Stop pour aujourd'hui";o.k="n";o.why.push(w.k==="n"?w.why:"Limite du jour atteinte : ne mise plus rien aujourd'hui.")}else{o.v=(p>=.6?"Oui, petite mise : ":"Risqué : ")+nf(mx)+" € maximum";o.k=p>=.6?"p":"r";if(e<0)o.why.push(`À cette cote : ${lose(e)}. À jouer pour le plaisir, pas pour gagner sa vie.`);if(b.bet>mx)o.why.push(`Pas ${nf(b.bet)} € : c'est au-dessus de ta limite.`);return o}}
+  else if(!special&&!m.tot&&i===m.fi&&e<.02&&e>-.08&&p>=(m.two?.55:.5)){const w=verdict({...m,alt:null,good:false},g),mx=cap(g,p>=.6?.01:.005);if(mx<=0){o.v=w.tag;o.k=p>=.6?"p":"r";o.why.push("Limite atteinte : pas de mise proposée."+(e<0?` À cette cote : ${lose(e)}.`:""));return o}else{o.v=(p>=.6?"Oui, petite mise : ":"Risqué : ")+nf(mx)+" € maximum";o.k=p>=.6?"p":"r";if(e<0)o.why.push(`À cette cote : ${lose(e)}. À jouer pour le plaisir, pas pour gagner sa vie.`);if(b.bet>mx)o.why.push(`Pas ${nf(b.bet)} € : c'est au-dessus de ta limite.`);return o}}
   else if(c*(p-sd)-1<.02||c>4.5){o.v="Non";o.k="n";o.why.push(c>4.5?"Cote trop haute : la moindre erreur d'estimation coûte cher.":`${e<0?`En moyenne tu perds ${nf(-e*10)} € pour 10 € joués`:"L'avantage est trop mince pour être sûr"}. Il faudrait au moins ${nf(min)}.`)}
   else if(!b.odd&&!special&&i===m.bi&&!m.good){o.v="Non";o.k="n";o.why.push("Avantage trop fragile : les bookmakers de référence ne le confirment pas.")}
-  else if(!g.ok){const mx=cap(g,.005);o.v=g.test&&mx>0?"Oui, petite mise : "+nf(mx)+" € maximum":"Non";o.k=g.test&&mx>0?"t":"n";o.add=!special&&!!g.test;o.why.push(`La cote est bonne (${sg(e)}), mais ${g.why[0].toLowerCase()+g.why.slice(1)}`)}
+  else if(!g.ok){const mx=cap(g,.005);o.v=g.test&&mx>0?"Oui, petite mise : "+nf(mx)+" € maximum":"Bonne cote";o.k="t";o.add=!special&&!!g.test;o.why.push(`Avantage estimé : ${sg(e)}. ${g.test&&mx>0?g.why:"Limite atteinte : pas de mise proposée."}`)}
   else{const mx=floor2(Math.min(bank()*(c*(p-sd)-1)/(c-1)/4,bank()*.01,room(),g.left));if(mx<=0){o.v="Non";o.k="n";o.why.push("Tu as déjà misé le maximum prévu pour aujourd'hui.");return o}o.v="Oui, "+nf(mx)+" € maximum";o.k="y";o.why.push(`Avantage estimé : ${sg(e)}. Il reste ${pc(1-p)} de risque de tout perdre sur ce pari.`);if(b.bet>mx)o.why.push(`Pas ${nf(b.bet)} € : c'est au-dessus de ta limite.`)}
   if(b.bet&&o.k==="n")o.why.push(`Garde tes ${nf(b.bet)} €.`);
   return o}
