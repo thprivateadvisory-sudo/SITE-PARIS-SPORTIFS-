@@ -80,7 +80,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:ta
 .ods{display:flex;gap:6px;margin-top:8px}.od{flex:1 1 0;min-width:0;border:1.5px solid var(--line);background:#fff;border-radius:13px;min-height:52px;padding:6px 5px;text-align:center}.od span,.od b{display:block}.od span{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.od b{font-variant-numeric:tabular-nums}.od[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.od[aria-pressed=true] span{color:#d5d8ff}.jb[aria-pressed=true]{background:var(--blue);color:#fff}
 .lh{font-size:14px;margin:14px 0 6px}.pick{max-height:330px;overflow-y:auto;border-radius:16px;background:var(--bg);padding:4px 10px 12px}.pm{padding-top:12px}
 #slip{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom)/2);max-width:560px;margin:auto;z-index:6;background:var(--ink);color:#fff;border-radius:20px;padding:10px 10px 10px 16px;display:flex;gap:8px;align-items:center;font-size:14px;line-height:1.3;box-shadow:0 8px 30px rgba(35,40,120,.3)}#slip[hidden]{display:none}#slip span{flex:1;min-width:0}#slip button{border:0;border-radius:14px;min-height:46px;padding:0 12px;font-weight:650}#slip .x{background:none;color:#d5d8ff}#slip .ok2{background:var(--sun);color:var(--ink)}
-.g3.one{grid-template-columns:1fr}.leg{display:flex;gap:8px;align-items:end}.leg label:first-child{flex:1;min-width:0}.leg label:nth-child(2){width:76px}.leg .btn{margin-bottom:12px;padding:0;width:48px;font-size:22px}
+.lt{display:block}.g3.one{grid-template-columns:1fr}.leg{display:flex;gap:8px;align-items:end}.leg label:first-child{flex:1;min-width:0}.leg label:nth-child(2){width:76px}.leg .btn{margin-bottom:12px;padding:0;width:48px;font-size:22px}
 .lg{display:flex;gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.lg>span{flex:1;min-width:0;font-size:15px}.lg button{border:0;border-radius:12px;min-height:44px;padding:0 11px;font-size:14px;font-weight:650;background:var(--bg)}.lg .lw[aria-pressed=true]{background:var(--green);color:#fff}.lg .ll[aria-pressed=true]{background:var(--red);color:#fff}
 .bt{border-top:1px solid var(--line);margin-top:10px}.bt summary{color:var(--ink);gap:12px;padding:8px 0}.bt summary>span:first-child{flex:1}.lb,.num span,.num b{display:block}.lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}.num{text-align:right;white-space:nowrap}.num span{font-weight:400}.dy>.row>b:first-child::first-letter{text-transform:uppercase}
 .pk{border-top:1px solid var(--line);padding:12px 0 0;margin-top:12px}.pk .r{font-size:20px;font-weight:750}.fv{margin-top:18px}.call{border-radius:14px;padding:12px 14px;margin:14px 0 2px;background:var(--bg)}.call .vv{font-size:23px;margin:0 0 6px}.call p{margin:4px 0}.call.y{background:#dcf5ea}.call.t{background:#fff1cf}.vd ul{margin:0;padding-left:20px}.vd li{margin:6px 0}.vd .btn{margin-top:10px;width:100%}
@@ -144,7 +144,7 @@ function cons(P,W){const n=P.length;if(n<4)return null;const I=P[0].map((_,i)=>i
 // Les paris se jouent chez Betclic : sa cote passe d'abord, la meilleure des autres est gardée dans « up »
 // Compare la cote au consensus : mêmes exigences pour tous les types de paris
 function value({p,sd,n},bet,bb,pin,bc){let up=null;if(bc){up={c:bet,b:bb};bet=bc;bb=bc.map(()=>FRB.betclic_fr)}const edge=bet?bet.map((c,i)=>c*p[i]-1):null,fi=p.indexOf(Math.max(...p)),bi=edge?edge.indexOf(Math.max(...edge)):fi,pl=p[bi]-sd[bi],good=!!edge&&pin&&bet[bi]<=4.5&&edge[bi]<=.15&&bet[bi]*pl-1>=.02;
-  return{p,bet,bb,up,mn:p.map((x,i)=>1.02/Math.max(.01,x-sd[i])),edge,bi,fi,n,sd,good,k:good?(bet[bi]*pl-1)/(bet[bi]-1):0}}
+  return{p,bet,bb,up,mn:p.map((x,i)=>1.02/Math.max(.01,x-sd[i])),pin:!!pin,edge,bi,fi,n,sd,good,k:good?(bet[bi]*pl-1)/(bet[bi]-1):0}}
 // Plus ou moins de X buts ou points : on garde la ligne la plus intéressante
 function totals(e){const T={},unit=lineUnit(e.sport_key||"");
   for(const b of e.bookmakers||[])for(const ov of b.markets.find(m=>m.key==="totals")?.outcomes||[]){if(ov.name!=="Over"||ov.point%1!==.5)continue;const un=b.markets.find(m=>m.key==="totals").outcomes.find(x=>x.name==="Under"&&x.point===ov.point);if(!un||!(ov.price>1&&un.price>1))continue;
@@ -171,6 +171,20 @@ function analyseMatch(e,lg,title){
   const o={id:e.id,sport:e.sport_key||lg,g:grp(lg),two,lg:LG[lg]||title||lg,t:+new Date(e.commence_time),home:e.home_team,away:e.away_team,names,...value(c,bet,bb,pin,bc),alt:totals(e)};
   if(!two){const g=fit(...p,oW?oS/oW:null);Object.assign(o,{h:g.h,a:g.a,over:oW?oS/oW:g.O,btts:g.B,sc:g.sc.sort((x,y)=>y[0]-x[0]).slice(0,3)})}
   return o}
+// Combinés du jour : [nom, cote visée, chances minimum de chaque match, matchs maximum, part de bankroll]
+const CB=[["Petite cote",1.6,.68,3,.01],["Moyenne cote",3.5,.6,5,.005],["Grosse cote",10,.5,7,.005],["Énorme cote",100,.4,10,.005]];
+// Choix admis dans un combiné chez un bookmaker : référence du marché présente, cote fraîche et crédible, marché qui ne part pas contre
+function legs(list,bk,mp,now){const o=[];for(const m of list){if(m.t<now+6e5||m.at&&now-m.at>864e5)continue;const L=[];
+    for(const v of[m,m.alt])if(v?.bet&&v.pin!==false)v.p.forEach((p,i)=>{const c=v.bb?.[i]===bk?v.bet[i]:v.up?.b[i]===bk?v.up.c[i]:0,q=p-(v.sd?.[i]??.02);
+      if(c>=1.1&&q>=mp&&c*p<=1.15&&!(v.mv?.[i]<-.02)&&!(v.mvb&&v.bi===i))L.push({m,i,tot:v.tot,n:v.names[i],c,p,q})});
+    if(L.length)o.push(L)}return o}
+// Parmi tous les assemblages qui atteignent la cote visée, garde celui qui a le plus de chances de passer (estimation prudente, un seul choix par match)
+function ticket(list,k,bk,now){const[,lo,mp,mx]=CB[k],N=1000,Q=Math.log(lo);let T=Array.from({length:mx+1},()=>Array(N+1).fill(null));T[0][0]={s:0,g:0};
+  for(const L of legs(list,bk,mp,now))for(let n=mx-1,U=T.map(x=>x.slice());n>=0;n--){for(let b=0;b<=N;b++){const a=T[n][b];if(a)for(const x of L){const g=a.g+Math.log(x.c),d=g>=Q-1e-9?N:Math.min(N-1,Math.floor(g/Q*N)),s=a.s+Math.log(x.q),z=U[n+1][d];if(!z||s>z.s)U[n+1][d]={s,g,x,a}}}if(!n)T=U}
+  let w=null;for(let n=2;n<=mx;n++){const z=T[n][N];if(z&&(!w||z.s>w.s))w=z}if(!w)return null;
+  const l=[];for(let z=w;z.x;z=z.a)l.push(z.x);l.sort((a,b)=>a.m.t-b.m.t);return{k,bk,l,s:w.s,c:l.reduce((t,x)=>t*x.c,1),p:l.reduce((t,x)=>t*x.p,1)}}
+// Betclic d'abord, un autre bookmaker seulement si Betclic ne permet pas d'atteindre la cote
+const combos=(list,now=Date.now())=>CB.map((_,k)=>ticket(list,k,"Betclic",now)||Object.values(FRB).slice(1).map(b=>ticket(list,k,b,now)).filter(Boolean).sort((a,b)=>b.s-a.s)[0]||null);
 /* ---------- PROTECTION ---------- */
 const chez=(m,i)=>" chez "+(m.bb?.[i]||"Betclic"),need=(m,i)=>m.mn?m.mn[i]:1.02/Math.max(.01,m.p[i]-(m.sd?.[i]??.02));
 const ail=(m,i)=>m.up&&m.up.c[i]>m.bet[i]+.005?` Mieux ailleurs : ${nf(m.up.c[i])} chez ${m.up.b[i]}${m.up.c[i]>=need(m,i)&&m.up.c[i]*m.p[i]<=1.15?", rentable":""}.`:"";
@@ -215,6 +229,17 @@ function toggle(o){const L=sel(),k=L.findIndex(x=>x.r===o.r),id=o.r.split("|")[0
 function seenM(){if(S.foot.list&&S.sm!==S.foot.at){S.sm=S.foot.at;const o=Object.fromEntries(get("vus",[]).filter(m=>m.t>Date.now()-432e5).map(m=>[m.id,m]));for(const m of S.foot.list)o[m.id]={id:m.id,lg:m.lg,t:m.t,two:m.two,home:m.home,away:m.away,names:m.names,bet:m.bet,alt:m.alt&&{tot:m.alt.tot,names:m.alt.names,bet:m.alt.bet}};set("vus",Object.values(o))}
   return get("vus",[]).filter(m=>m.t>Date.now()-432e5).sort((a,b)=>a.t-b.t)}
 function slipBar(){const e=$("#slip"),L=sel().filter(full),on=L.length&&S.tab!=="Suivi";e.hidden=!on;if(on){const c=prod(L);e.innerHTML=`<span><b>${L.length} match${L.length>1?"s":""}</b>${L.length>1&&c?`<br>cote totale ${nf(c)}`:L[0].c?`<br>cote ${esc(L[0].c)}`:""}</span><button type="button" class="x" data-slip="0">Vider</button><button type="button" class="ok2" data-slip="1">Noter ce pari</button>`}}
+// Section Combinés : quatre niveaux de cote, avec les vraies chances de chacun
+const luck=p=>p>=.5?`${ten(p)} (${pc(p)})`:`1 chance sur ${Math.round(1/p)} (${pc(p,p<.1?1:0)})`;
+const upc=()=>(S.foot.list||[]).filter(m=>m.t>Date.now()&&!cfg.off.includes(m.g)),lref=x=>x.m.id+"|"+(x.tot?"t"+x.tot+"-":"")+x.i;
+function comboView(){const s=state(S.foot,"foot");if(s)return s;const up=upc(),g=gate(),key=S.foot.at+"|"+up.length+"|"+Math.floor(Date.now()/6e5);if(S.cbk!==key){S.cbk=key;S.cbs=combos(up)}
+  return `<div class="card"><p style="margin-top:0"><b>${up.length} matchs analysés.</b> Pour chaque niveau, Flair garde l'assemblage qui a le plus de chances de passer.</p><p class="mut">Plus la cote monte, moins ça passe : regarde les chances, pas seulement le gain.</p></div>${S.cbs.map((o,k)=>{const[nm,lo,,,x]=CB[k];
+    if(!o)return `<article class="card"><h3>${nm}</h3><p>Pas assez de matchs solides pour atteindre une cote de ${nf(lo,lo%1?1:0)}. Flair ne force pas : reviens au prochain relevé.</p></article>`;
+    const st=cap(g,x),e=o.c*o.p-1,old=Math.min(...o.l.map(l=>l.m.at||S.foot.at)),R=o.l.map(lref),L=sel().filter(full),on=L.length===R.length&&R.every(i=>L.some(l=>l.r===i)),weak=o.l.reduce((a,b)=>b.p<a.p?b:a);
+    return `<article class="card vd ${o.p>=.5?"p":o.p>=.2?"r":"n"}"><div class="row"><div><span class="tag">${nm}</span><div class="pn"><b>${luck(o.p)}</b></div></div><span class="cote r">${nf(o.c)}</span></div><div class="mut">${o.l.length} matchs, à jouer chez ${o.bk}</div>
+    ${o.l.map(l=>`<div class="lg"><span><b>${esc(l.tot?l.n:wins(l.m,l.i))}</b><span class="mut lt">${esc(l.m.home)} - ${esc(l.m.away)}, ${dh(l.m.t)}</span></span><span class="num"><b>${nf(l.c)}</b><span class="mut">${pc(l.p)}</span></span></div>`).join("")}
+    <p class="sm">${st>0?`Si tu joues : ${nf(st)} € maximum, gain possible ${nf(st*o.c)} €.`:"Limite atteinte : pas de mise proposée."} ${e<0?`À la longue : ${lose(e)}.`:"Cote un peu au-dessus du marché, à confirmer."}</p><p class="mut">Match le plus fragile : ${esc(weak.m.home)} - ${esc(weak.m.away)}. Cotes relevées ${dh(old)}, vérifie-les avant de jouer.</p>
+    <button type="button" class="btn alt jb" data-cb="${k}" aria-pressed="${on}">${on?"Dans ton ticket":"Mettre dans mon ticket"}</button></article>`}).join("")}<p class="mut">Un seul match perdu et tout le combiné est perdu. Les chances viennent des cotes du marché, marge retirée. Le robot note ces combinés chaque jour sans argent : résultats dans Bankroll, partie Moteur.</p>`}
 function shield(){if(!S.foot.list)return"";
   const g=gate(),up=S.foot.list.filter(m=>m.t>Date.now()),v=up.filter(m=>best(m).good).sort((a,b)=>best(b).k-best(a).k).slice(0,3),l=[...v,...picks(up).filter(m=>!v.includes(m))].slice(0,3).map(m=>verdict(m,g));
   if(!l.length)return `<div class="card"><h3>Mes choix du jour</h3><p>${up.length?`${up.length} matchs analysés, aucun favori net dans les 24 heures.`:"Aucun match dans les 48 heures."}</p></div>`;
@@ -457,7 +482,7 @@ async function settle(){
 function suivi(){const v=S.sv||"paris";
   return `<section><div class="seg" role="group" aria-label="Bankroll">${[["paris","Mes paris"],["test","Moteur"],["reg","Réglages"]].map(([k,l])=>`<button data-sv="${k}" aria-pressed="${v===k}">${l}</button>`).join("")}</div>${v==="paris"?betsView():v==="test"?testView():regView()}</section>`}
 function testView(){
-  const J=get("auto",[]),N={foot:"Cotes rentables",fav:"Choix du jour",hip:"Quinté+, 1er cheval",hipv:"Chevaux sous-estimés",tr:"Trading"};
+  const J=get("auto",[]),N={foot:"Cotes rentables",fav:"Choix du jour",c0:"Combiné petite cote",c1:"Combiné moyenne cote",c2:"Combiné grosse cote",c3:"Combiné énorme cote",hip:"Quinté+, 1er cheval",hipv:"Chevaux sous-estimés",tr:"Trading"};
   const au=k=>{const d=J.filter(j=>j.k===k&&typeof j.r==="number"),g=d.reduce((s,j)=>s+j.r,0);return `<tr><td>${N[k]}</td><td>${d.length}</td>${d.length?`<td>${d.filter(j=>j.r>0).length}</td><td class="${g>=0?"ok":"ko"}">${sg(g/d.length)}</td>`:"<td>-</td><td>-</td>"}</tr>`};
   const hp=J.filter(j=>j.k==="hip"&&j.q!==undefined),G=gate();
   return `<h2>Résultats du moteur</h2><div class="card"><p class="mut">Test automatique sans argent, 1 € fictif par sélection.</p><table><tr><th></th><th>Terminés</th><th>Gagnés</th><th>ROI</th></tr>${Object.keys(N).map(au).join("")}</table>${hp.length?`<p class="sm">Quinté+ : en moyenne ${nf(hp.reduce((s,j)=>s+j.q,0)/hp.length,1)} chevaux trouvés sur 5. Tiercé désordre trouvé ${hp.filter(j=>j.t3).length} fois sur ${hp.length}.</p>`:""}${G.cv?`<p class="sm">Avance moyenne sur le marché : ${sg(G.clv)} (${G.cv} sélections).</p>`:""}<p class="sm warn">Sous 100 à 200 sélections, le ROI ne prouve rien.</p>
@@ -611,9 +636,11 @@ const sortSel=()=>`<div class="seg" role="group" aria-label="Classer les matchs"
 const didier=`<div class="card didier"><span aria-hidden="true">🏇</span><h2>Les paris de Didier Hoenig</h2></div>`;
 function draw(){
   const op=[...document.querySelectorAll("details[open][data-k]")].map(d=>d.dataset.k),rx=$(".rail")?.scrollLeft||0;let h="";
-  if(S.tab==="Jour")h=`<section>${shield()}${didier}<h2>Quinté+ et Tiercé ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||(S.hip.q?raceView(S.hip.q):`<div class="card">Pas de Quinté+ trouvé au programme.</div>`)}<h2>Les meilleurs matchs</h2>${sortSel()}${footList(5)}</section>`;
+  if(S.tab==="Jour")h=`<section>${shield()}${S.foot.list?`<button class="btn wide" data-tab="Foot" data-fv="combo">Voir les combinés du jour</button>`:""}${didier}<h2>Quinté+ et Tiercé ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||(S.hip.q?raceView(S.hip.q):`<div class="card">Pas de Quinté+ trouvé au programme.</div>`)}<h2>Les meilleurs matchs</h2>${sortSel()}${footList(5)}</section>`;
   if(S.tab==="Robot")h=robotView();
-  if(S.tab==="Foot")h=`<section><h2>Matchs des 48 prochaines heures</h2><div class="chips" role="group" aria-label="Sport">${["",...GR.filter(g=>!cfg.off.includes(g))].map(g=>`<button data-g="${g}" aria-pressed="${(S.g||"")===g}">${g||"Tout"}</button>`).join("")}</div>${sortSel()}${footList(200)}</section>`;
+  const sw=S.tab==="Foot"?`<div class="seg" role="group" aria-label="Paris sportifs">${[["combo","Combinés"],["match","Matchs"]].map(([k,l])=>`<button data-fv="${k}" aria-pressed="${(S.fv||"combo")===k}">${l}</button>`).join("")}</div>`:"";
+  if(S.tab==="Foot"&&S.fv!=="match")h=`<section>${sw}<h2>Combinés du jour</h2>${comboView()}</section>`;
+  else if(S.tab==="Foot")h=`<section>${sw}<h2>Matchs des 48 prochaines heures</h2><div class="chips" role="group" aria-label="Sport">${["",...GR.filter(g=>!cfg.off.includes(g))].map(g=>`<button data-g="${g}" aria-pressed="${(S.g||"")===g}">${g||"Tout"}</button>`).join("")}</div>${sortSel()}${footList(200)}</section>`;
   if(S.tab==="Hippique")h=`<section>${didier}<h2>Courses ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||`<label style="margin-top:0"><select id="race" aria-label="Choisir une course">${S.hip.cs.map(c=>{const i=c.R+"-"+c.C;return `<option value="${i}" ${i===S.hip.sel?"selected":""}>${hm(c.heureDepart)} R${c.R}C${c.C} ${esc(c.hip)}${has(c,"QUINTE_PLUS")?" (Quinté+)":""}</option>`}).join("")}</select></label>${raceView(S.hip.sel)}`}</section>`;
   if(S.tab==="Trading")h=`<section><h2>Trading en direct</h2>${trView()}<p class="mut">Lecture technique, pas un conseil d'achat ou de vente. Le prix qui compte est celui de ton MT4 : il diffère un peu d'un courtier à l'autre.</p></section>`;
   if(S.tab==="Suivi")h=suivi();
@@ -640,9 +667,11 @@ async function wake(){try{if(cfg.wl&&!document.hidden&&navigator.wakeLock){if(!S
 setInterval(loop,2e4);setInterval(()=>{if(seen()){stream();poll();if(T.C[key()]&&!T.raf)paintTr()}},3e3);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)unstream();else{wake();loop();if(S.tab==="Trading"){T.retry=0;loadTr(true).then(()=>S.tab==="Trading"&&draw())}}});
 const num=(v,d)=>{const n=parseFloat(String(v).replace(/\s/g,"").replace(",","."));return isFinite(n)&&n>=0?n:d};
-document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab]");if(t){const g=t.dataset.reg;if(g)S.sv="reg";await go(t.dataset.tab);if(g)$("#reg").scrollIntoView();return}
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab]");if(t){const g=t.dataset.reg;if(g)S.sv="reg";if(t.dataset.fv)S.fv=t.dataset.fv;await go(t.dataset.tab);if(g)$("#reg").scrollIntoView();return}
   const ch=e.target.closest("[data-g],[data-sy],[data-tf]");if(ch){S.cx=ch.closest(".chips")?.scrollLeft||S.cx;if("g" in ch.dataset){S.g=ch.dataset.g;return draw()}
     if(ch.dataset.sy)T.s=ch.dataset.sy;if(ch.dataset.tf)T.tf=+ch.dataset.tf;S.tr=T.C[key()]?{ok:1}:{load:1};draw();await loadTr();if(S.tab==="Trading")draw();return}
+  const fv=e.target.closest("[data-fv]");if(fv){S.fv=fv.dataset.fv;draw();return scrollTo(0,0)}
+  const cb=e.target.closest("[data-cb]");if(cb){const o=S.cbs?.[+cb.dataset.cb];if(!o)return;const was=cb.getAttribute("aria-pressed")==="true";S.nb=null;S.slip=was?[]:o.l.map(l=>({r:lref(l),l:(l.tot?l.n:wins(l.m,l.i))+" ("+l.m.home+" - "+l.m.away+")",c:vir(l.c)}));return draw()}
   const ak=e.target.closest("[data-ask]");if(ak)return ask(ak.dataset.ask);
   const tt=e.target.closest("[data-trt]");if(tt){const[i,j]=tt.dataset.trt.split("-"),o=S.chat[i].a[j].tr,J=get("auto",[]);o.on=1;J.push({id:"tr"+Date.now(),k:"tr",t:Date.now(),lab:o.sy,pick:(o.dir>0?"Achat":"Vente")+" à "+nf(o.px,SY[o.sy][0]),c:o.px,...o});set("auto",J);return draw()}
   const ad=e.target.closest("[data-add]");if(ad){const[i,j]=ad.dataset.add.split("-"),o=S.chat[i].a[j],m=o.m,J=get("auto",[]);if(!J.some(x=>x.id===m.id)){J.push({id:m.id,k:"foot",sport:m.sport,two:m.two,t:m.t,lab:m.home+" - "+m.away,pick:m.names[o.i],tot:m.tot,o:o.i,home:m.home,away:m.away,c:o.c});set("auto",J)}return draw()}
