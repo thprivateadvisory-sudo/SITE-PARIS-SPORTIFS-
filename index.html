@@ -22,6 +22,7 @@ header p{margin:5px 0 0;color:var(--mut);font-size:15px}header p::first-letter{t
 #refresh[disabled] svg{animation:sp .9s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 main{max-width:720px;margin:auto;padding:12px 16px}
 h2{font-size:23px;font-weight:750;letter-spacing:-.01em;margin:32px 4px 12px;line-height:1.15}main>section>h2:first-child{margin-top:8px}.shield{margin-top:8px}.shield p{margin:4px 0 0}
+.card.didier{display:flex;align-items:center;gap:12px;background:var(--sun);font-size:28px;line-height:1}.didier h2{margin:0;font-size:clamp(17px,5.2vw,23px)}.didier+h2{margin-top:18px}
 h3{font-size:19px;font-weight:700;margin:0;line-height:1.2}
 .card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:12px}
 .row{display:flex;justify-content:space-between;gap:12px;align-items:center}
@@ -603,12 +604,13 @@ const TABS=["Jour","Robot","Foot","Hippique","Trading","Suivi"],IC={Robot:'<rect
 const state=(o,what)=>o.need?`<div class="card"><p><b>Il manque la clé ${what}.</b> Elle est gratuite et se colle une seule fois.</p><button class="btn" data-tab="Suivi" data-reg="1">Ouvrir les réglages</button></div>`:o.err?`<div class="card err"><p>${esc(o.err)}</p></div>`:o.load||!Object.keys(o).length?`<div role="status" aria-label="Chargement"><div class="sk ${o===S.hip?"h":""}"></div><div class="sk"></div></div>`:"";
 function footList(n){const s=state(S.foot,"foot");if(s)return s;const l=sorted();return (S.foot.bad?.length?`<div class="card err">${S.foot.bad.map(esc).join("<br>")}</div>`:"")+(l.length?(n===5?`<div class="rail">${l.slice(0,n).sort(cmp.time).map(matchCard).join("")}</div>`:l.slice(0,n).map((m,i)=>(i&&blk(l[i-1].t)===blk(m.t)?"":`<h2>${esc(blkName(m.t))}</h2>`)+matchCard(m)).join("")):`<div class="card">${S.tab==="Foot"&&S.g?`Rien en ${esc(S.g)} dans les 48 heures.`:"Aucun match suivi dans les 48 heures."}</div>`)}
 const sortSel=()=>`<div class="seg" role="group" aria-label="Classer les matchs">${[...(S.tab==="Foot"?[["time","Par heure"]]:[]),["value","Meilleures cotes"],["prob","Favoris"]].map(([k,l])=>`<button data-sort="${k}" aria-pressed="${(S.tab==="Foot"?S.fs:S.sort)===k}">${l}</button>`).join("")}</div>`;
+const didier=`<div class="card didier"><span aria-hidden="true">🏇</span><h2>Les paris de Didier Hoenig</h2></div>`;
 function draw(){
   const op=[...document.querySelectorAll("details[open][data-k]")].map(d=>d.dataset.k),rx=$(".rail")?.scrollLeft||0;let h="";
-  if(S.tab==="Jour")h=`<section>${shield()}<h2>Quinté+ et Tiercé ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||(S.hip.q?raceView(S.hip.q):`<div class="card">Pas de Quinté+ trouvé au programme.</div>`)}<h2>Les meilleurs matchs</h2>${sortSel()}${footList(5)}</section>`;
+  if(S.tab==="Jour")h=`<section>${shield()}${didier}<h2>Quinté+ et Tiercé ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||(S.hip.q?raceView(S.hip.q):`<div class="card">Pas de Quinté+ trouvé au programme.</div>`)}<h2>Les meilleurs matchs</h2>${sortSel()}${footList(5)}</section>`;
   if(S.tab==="Robot")h=robotView();
   if(S.tab==="Foot")h=`<section><h2>Matchs des 48 prochaines heures</h2><div class="chips" role="group" aria-label="Sport">${["",...GR.filter(g=>!cfg.off.includes(g))].map(g=>`<button data-g="${g}" aria-pressed="${(S.g||"")===g}">${g||"Tout"}</button>`).join("")}</div>${sortSel()}${footList(200)}</section>`;
-  if(S.tab==="Hippique")h=`<section><h2>Courses ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||`<label style="margin-top:0"><select id="race" aria-label="Choisir une course">${S.hip.cs.map(c=>{const i=c.R+"-"+c.C;return `<option value="${i}" ${i===S.hip.sel?"selected":""}>${hm(c.heureDepart)} R${c.R}C${c.C} ${esc(c.hip)}${has(c,"QUINTE_PLUS")?" (Quinté+)":""}</option>`}).join("")}</select></label>${raceView(S.hip.sel)}`}</section>`;
+  if(S.tab==="Hippique")h=`<section>${didier}<h2>Courses ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||`<label style="margin-top:0"><select id="race" aria-label="Choisir une course">${S.hip.cs.map(c=>{const i=c.R+"-"+c.C;return `<option value="${i}" ${i===S.hip.sel?"selected":""}>${hm(c.heureDepart)} R${c.R}C${c.C} ${esc(c.hip)}${has(c,"QUINTE_PLUS")?" (Quinté+)":""}</option>`}).join("")}</select></label>${raceView(S.hip.sel)}`}</section>`;
   if(S.tab==="Trading")h=`<section><h2>Trading en direct</h2>${trView()}<p class="mut">Lecture technique, pas un conseil d'achat ou de vente. Le prix qui compte est celui de ton MT4 : il diffère un peu d'un courtier à l'autre.</p></section>`;
   if(S.tab==="Suivi")h=suivi();
   $("#main").innerHTML=h+`<footer>Ces analyses sont des estimations, aucun gain n'est garanti. Réservé aux majeurs. Si le jeu te pèse : Joueurs Info Service, 09 74 75 13 13.</footer>`;
