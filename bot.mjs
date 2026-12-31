@@ -87,7 +87,8 @@ async function sports(){if(!KEY){console.log("sports : clé ODDS_KEY absente");r
   const may=c=>Z.used+c<=Z.cap&&(Z.q===null||Z.q>15);
   for(const s of act)try{const l=s.key,evs=(await api(`sports/${l}/events`)||[]).map(e=>+new Date(e.commence_time)).filter(t=>t>now);const nx=Math.min(...evs),L=Z.L[l],age=L?now-L.at:1/0,tt=E.BIG.includes(l)||Z.cap>=40&&/^(NBA|NHL)$/.test(E.grp(l)),cost=tt?2:1,near=nx-now<3*36e5;
     // près du match on relève souvent ; loin du match on garde 40 % du budget du jour en réserve
-    const due=near&&age>45*6e4||nx-now<14*36e5&&age>4*36e5||nx-now<48*36e5&&age>24*36e5;if(!due||!may(cost)||!near&&Z.used+cost>Math.max(4,Z.cap*.6))continue;
+    // un relevé sans liens vers les bookmakers (ancienne version) est refait une fois
+    const due=near&&age>45*6e4||nx-now<14*36e5&&age>4*36e5||nx-now<48*36e5&&(age>24*36e5||L.list.some(m=>m.t>now&&m.bet&&!m.lk));if(!due||!may(cost)||!near&&Z.used+cost>Math.max(4,Z.cap*.6))continue;
     // NetBet n'existe que dans la zone « fr » : on l'ajoute près du match, tant qu'il reste 20 % du budget du jour
     const fr=near&&may(cost*2)&&Z.used+cost*2<=Z.cap*.8,od=await api(`sports/${l}/odds?regions=${fr?"eu,fr":"eu"}&markets=${tt?"h2h,totals":"h2h"}&oddsFormat=decimal&includeLinks=true`),at=Date.now();Z.used+=fr?cost*2:cost;const g=E.grp(l);if(EP[g])await context(g,Z.X).catch(e=>console.log("contexte",g,e.message));
     Z.L[l]={at,list:od.filter(e=>{const t=+new Date(e.commence_time);return t>at&&t<at+48*36e5}).map(e=>E.analyseMatch(e,l,s.title)).filter(Boolean).map(m=>{m.at=at;const h=Z.P[m.id]||={t:m.t,a:m.p.map(x=>+x.toFixed(3))},b=m.alt;if(b){if(h.l!==b.tot){h.l=b.tot;h.b=b.p.map(x=>+x.toFixed(3))}if(b.p[b.bi]<h.b[b.bi]-.02){b.mvb=1;b.good=false;b.k=0}}if(m.p[m.bi]<h.a[m.bi]-.02){m.mvb=1;m.good=false;m.k=0}
