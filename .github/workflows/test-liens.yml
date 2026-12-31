@@ -1,0 +1,25 @@
+name: Test liens
+on:
+  push:
+    branches: [claude/nice-cray-wmf6p4]
+    paths: [.github/workflows/test-liens.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          ODDS_KEY: ${{ secrets.ODDS_KEY }}
+        run: |
+          cat > t.mjs <<'J'
+          const K=(process.env.ODDS_KEY||"").trim();
+          for(const s of ["soccer_epl","basketball_nba"])try{
+            const r=await fetch(`https://api.the-odds-api.com/v4/sports/${s}/odds?regions=eu&markets=h2h&oddsFormat=decimal&includeLinks=true&includeSids=true&apiKey=${encodeURIComponent(K)}`);
+            const d=await r.json();console.log("RES",s,r.status,Array.isArray(d)?d.length+" matchs":"erreur","credits",r.headers.get("x-requests-remaining"));if(!Array.isArray(d))continue;
+            const T={};for(const e of d)for(const b of e.bookmakers){const t=T[b.key]||={n:0,ev:0,mk:0,out:0,sid:0},m=b.markets[0],o=m?.outcomes[0];t.n++;b.link&&t.ev++;m?.link&&t.mk++;o?.link&&t.out++;b.sid&&t.sid++;t.ex||=[b.link,m?.link,o?.link,b.sid,m?.sid,o?.sid,e.home_team]}
+            for(const k in T)if(/_fr$/.test(k)||T[k].ev)console.log("RES",k,JSON.stringify(T[k]));
+          }catch(e){console.log("RES erreur",s,e.name)}
+          J
+          node t.mjs
