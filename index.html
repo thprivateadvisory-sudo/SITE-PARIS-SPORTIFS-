@@ -80,7 +80,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:ta
 .ods{display:flex;gap:6px;margin-top:8px}.od{flex:1 1 0;min-width:0;border:1.5px solid var(--line);background:#fff;border-radius:13px;min-height:52px;padding:6px 5px;text-align:center}.od span,.od b{display:block}.od span{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.od b{font-variant-numeric:tabular-nums}.od[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.od[aria-pressed=true] span{color:#d5d8ff}.jb[aria-pressed=true]{background:var(--blue);color:#fff}
 .lh{font-size:14px;margin:14px 0 6px}.pick{max-height:330px;overflow-y:auto;border-radius:16px;background:var(--bg);padding:4px 10px 12px}.pm{padding-top:12px}
 #slip{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom)/2);max-width:560px;margin:auto;z-index:6;background:var(--ink);color:#fff;border-radius:20px;padding:10px 10px 10px 16px;display:flex;gap:8px;align-items:center;font-size:14px;line-height:1.3;box-shadow:0 8px 30px rgba(35,40,120,.3)}#slip[hidden]{display:none}#slip span{flex:1;min-width:0}#slip button{border:0;border-radius:14px;min-height:46px;padding:0 12px;font-weight:650}#slip .x{background:none;color:#d5d8ff}#slip .ok2{background:var(--sun);color:var(--ink)}
-.lt{display:block}.cl{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 0}.cl .cx{flex:1;min-width:0}.cl .no{flex:none;width:34px;height:34px;font-size:16px}.cl[aria-pressed=true] .cx,.cl[aria-pressed=true] .num{opacity:.5}.cl[aria-pressed=true] .no{background:var(--green);color:#fff;font-size:0}.cl[aria-pressed=true] .no::before{content:"✓";font-size:18px}.vd .cpb{margin-top:4px}.g3.one{grid-template-columns:1fr}.leg{display:flex;gap:8px;align-items:end}.leg label:first-child{flex:1;min-width:0}.leg label:nth-child(2){width:76px}.leg .btn{margin-bottom:12px;padding:0;width:48px;font-size:22px}
+.lt{display:block}.cl{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 0}.cl .cx{flex:1;min-width:0}.cl .no{flex:none;width:34px;height:34px;font-size:16px}.cl[aria-pressed=true] .cx,.cl[aria-pressed=true] .num{opacity:.5}.cl[aria-pressed=true] .no{background:var(--green);color:#fff;font-size:0}.cl[aria-pressed=true] .no::before{content:"✓";font-size:18px}.vd .cpb{margin-top:4px}.nx{display:block;text-align:center;text-decoration:none}.g3.one{grid-template-columns:1fr}.leg{display:flex;gap:8px;align-items:end}.leg label:first-child{flex:1;min-width:0}.leg label:nth-child(2){width:76px}.leg .btn{margin-bottom:12px;padding:0;width:48px;font-size:22px}
 .lg{display:flex;gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.lg>span{flex:1;min-width:0;font-size:15px}.lg button{border:0;border-radius:12px;min-height:44px;padding:0 11px;font-size:14px;font-weight:650;background:var(--bg)}.lg .lw[aria-pressed=true]{background:var(--green);color:#fff}.lg .ll[aria-pressed=true]{background:var(--red);color:#fff}
 .bt{border-top:1px solid var(--line);margin-top:10px}.bt summary{color:var(--ink);gap:12px;padding:8px 0}.bt summary>span:first-child{flex:1}.lb,.num span,.num b{display:block}.lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}.num{text-align:right;white-space:nowrap}.num span{font-weight:400}.dy>.row>b:first-child::first-letter{text-transform:uppercase}
 .pk{border-top:1px solid var(--line);padding:12px 0 0;margin-top:12px}.pk .r{font-size:20px;font-weight:750}.fv{margin-top:18px}.call{border-radius:14px;padding:12px 14px;margin:14px 0 2px;background:var(--bg)}.call .vv{font-size:23px;margin:0 0 6px}.call p{margin:4px 0}.call.y{background:#dcf5ea}.call.t{background:#fff1cf}.vd ul{margin:0;padding-left:20px}.vd li{margin:6px 0}.vd .btn{margin-top:10px;width:100%}
@@ -145,12 +145,14 @@ function cons(P,W){const n=P.length;if(n<4)return null;const I=P[0].map((_,i)=>i
 // Compare la cote au consensus : mêmes exigences pour tous les types de paris
 function value({p,sd,n},bet,bb,pin,bc){let up=null;if(bc){up={c:bet,b:bb};bet=bc;bb=bc.map(()=>FRB.betclic_fr)}const edge=bet?bet.map((c,i)=>c*p[i]-1):null,fi=p.indexOf(Math.max(...p)),bi=edge?edge.indexOf(Math.max(...edge)):fi,pl=p[bi]-sd[bi],good=!!edge&&pin&&bet[bi]<=4.5&&edge[bi]<=.15&&bet[bi]*pl-1>=.02;
   return{p,bet,bb,up,mn:p.map((x,i)=>1.02/Math.max(.01,x-sd[i])),pin:!!pin,edge,bi,fi,n,sd,good,k:good?(bet[bi]*pl-1)/(bet[bi]-1):0}}
+// Lien du bookmaker vers un choix : le plus précis disponible (panier, puis marché, puis match)
+const lien=(b,m,o)=>[o?.link,m?.link,b.link].find(x=>/^https:\/\/[^{}\s]+$/.test(x||""))||null;
 // Plus ou moins de X buts ou points : on garde la ligne la plus intéressante
 function totals(e){const T={},unit=lineUnit(e.sport_key||"");
   for(const b of e.bookmakers||[])for(const ov of b.markets.find(m=>m.key==="totals")?.outcomes||[]){if(ov.name!=="Over"||ov.point%1!==.5)continue;const un=b.markets.find(m=>m.key==="totals").outcomes.find(x=>x.name==="Under"&&x.point===ov.point);if(!un||!(ov.price>1&&un.price>1))continue;
-    const t=T[ov.point]||={P:[],W:[],bet:null,bb:null,bc:null,pin:false},o=[ov.price,un.price];if(b.key==="betclic_fr")t.bc=[...o];
+    const t=T[ov.point]||={P:[],W:[],bet:null,bb:null,bc:null,pin:false,lk:{}},o=[ov.price,un.price];if(FRB[b.key]){const M=b.markets.find(m=>m.key==="totals"),K=[lien(b,M,ov),lien(b,M,un)];if(K.some(Boolean))t.lk[FRB[b.key]]=K}if(b.key==="betclic_fr")t.bc=[...o];
     if(FRB[b.key]){if(!t.bet){t.bet=[...o];t.bb=o.map(()=>FRB[b.key])}else o.forEach((x,i)=>{if(x>t.bet[i]){t.bet[i]=x;t.bb[i]=FRB[b.key]}})}else{const w=b.key==="pinnacle"?5:1;t.P.push(fair(o));t.W.push(w);if(w>1)t.pin=true}}
-  return Object.entries(T).map(([l,t])=>{const c=t.bet&&cons(t.P,t.W);return c&&{tot:+l,names:["Plus","Moins"].map(x=>`${x} de ${l.replace(".",",")} ${unit}`),...value(c,t.bet,t.bb,t.pin,t.bc)}}).filter(Boolean).sort((a,b)=>(b.good-a.good)||b.k-a.k||ed(b)-ed(a))[0]||null}
+  return Object.entries(T).map(([l,t])=>{const c=t.bet&&cons(t.P,t.W);return c&&{tot:+l,names:["Plus","Moins"].map(x=>`${x} de ${l.replace(".",",")} ${unit}`),...value(c,t.bet,t.bb,t.pin,t.bc),lk:t.lk}}).filter(Boolean).sort((a,b)=>(b.good-a.good)||b.k-a.k||ed(b)-ed(a))[0]||null}
 const lineUnit=k=>/basketball|football/.test(k)?"points":"buts";
 const ed=m=>m.edge&&m.edge[m.bi]<=.15?m.edge[m.bi]:-1;
 // Meilleur pari d'un match, tous types confondus
@@ -159,16 +161,16 @@ const best=m=>{const a=m.alt&&{...m,...m.alt,mvb:m.alt.mvb,alt:null};return a&&(
 const picks=l=>l.filter(m=>m.edge&&m.p[m.fi]>=.6&&m.bet[m.fi]>=1.2&&m.edge[m.fi]<=.15&&!(m.mvb&&m.bi===m.fi)&&m.t<Date.now()+864e5).sort((a,b)=>b.edge[b.fi]-a.edge[a.fi]).slice(0,3);
 function analyseMatch(e,lg,title){
   const two=!lg.startsWith("soccer"),keys=two?[e.home_team,e.away_team]:[e.home_team,"Draw",e.away_team],I=keys.map((_,i)=>i);
-  const P=[],W=[];let oS=0,oW=0,bet=null,bb=null,bc=null,pin=false;
+  const P=[],W=[];const lk={};let oS=0,oW=0,bet=null,bb=null,bc=null,pin=false;
   for(const b of e.bookmakers||[]){const w=b.key==="pinnacle"?5:1;
     const m=b.markets.find(m=>m.key==="h2h");
     if(m&&!(two&&m.outcomes.some(x=>x.name==="Draw"))){const o=keys.map(k=>m.outcomes.find(x=>x.name===k)?.price);
-      if(o.every(x=>x>1)){if(b.key==="betclic_fr")bc=[...o];if(FRB[b.key]){if(!bet){bet=[...o];bb=o.map(()=>FRB[b.key])}else o.forEach((x,i)=>{if(x>bet[i]){bet[i]=x;bb[i]=FRB[b.key]}})}else{P.push(fair(o));W.push(w);if(w>1)pin=true}}}
+      if(o.every(x=>x>1)){if(FRB[b.key]){const K=keys.map(k=>lien(b,m,m.outcomes.find(x=>x.name===k)));if(K.some(Boolean))lk[FRB[b.key]]=K}if(b.key==="betclic_fr")bc=[...o];if(FRB[b.key]){if(!bet){bet=[...o];bb=o.map(()=>FRB[b.key])}else o.forEach((x,i)=>{if(x>bet[i]){bet[i]=x;bb[i]=FRB[b.key]}})}else{P.push(fair(o));W.push(w);if(w>1)pin=true}}}
     const t=b.markets.find(m=>m.key==="totals"),ov=t?.outcomes.find(x=>x.name==="Over"&&x.point===2.5),un=t?.outcomes.find(x=>x.name==="Under"&&x.point===2.5);
     if(!two&&ov&&un&&!FRB[b.key]){oS+=w*fair([ov.price,un.price])[0];oW+=w}
   }
   const c=cons(P,W);if(!c)return null;const p=c.p,names=two?keys:[e.home_team,"Match nul",e.away_team];
-  const o={id:e.id,sport:e.sport_key||lg,g:grp(lg),two,lg:LG[lg]||title||lg,t:+new Date(e.commence_time),home:e.home_team,away:e.away_team,names,...value(c,bet,bb,pin,bc),alt:totals(e)};
+  const o={id:e.id,sport:e.sport_key||lg,g:grp(lg),two,lg:LG[lg]||title||lg,t:+new Date(e.commence_time),home:e.home_team,away:e.away_team,names,...value(c,bet,bb,pin,bc),lk,alt:totals(e)};
   if(!two){const g=fit(...p,oW?oS/oW:null);Object.assign(o,{h:g.h,a:g.a,over:oW?oS/oW:g.O,btts:g.B,sc:g.sc.sort((x,y)=>y[0]-x[0]).slice(0,3)})}
   return o}
 // Combinés du jour : [nom, cote visée, chances minimum de chaque match, matchs maximum, part de bankroll]
@@ -176,7 +178,7 @@ const CB=[["Petite cote",1.6,.68,3,.01],["Moyenne cote",3.5,.6,5,.005],["Grosse 
 // Choix admis dans un combiné chez un bookmaker : référence du marché présente, cote fraîche et crédible, marché qui ne part pas contre
 function legs(list,bk,mp,now){const o=[];for(const m of list){if(m.t<now+6e5||m.at&&now-m.at>864e5)continue;const L=[];
     for(const v of[m,m.alt])if(v?.bet&&v.pin!==false)v.p.forEach((p,i)=>{const c=v.bb?.[i]===bk?v.bet[i]:v.up?.b[i]===bk?v.up.c[i]:0,q=p-(v.sd?.[i]??.02);
-      if(c>=1.1&&q>=mp&&c*p<=1.15&&!(v.mv?.[i]<-.02)&&!(v.mvb&&v.bi===i))L.push({m,i,tot:v.tot,n:v.names[i],c,p,q})});
+      if(c>=1.1&&q>=mp&&c*p<=1.15&&!(v.mv?.[i]<-.02)&&!(v.mvb&&v.bi===i))L.push({m,i,u:v.lk?.[bk]?.[i]||null,tot:v.tot,n:v.names[i],c,p,q})});
     if(L.length)o.push(L)}return o}
 // Parmi tous les assemblages qui atteignent la cote visée, garde celui qui a le plus de chances de passer (estimation prudente, un seul choix par match)
 function ticket(list,k,bk,now){const[,lo,mp,mx]=CB[k],N=1000,Q=Math.log(lo);let T=Array.from({length:mx+1},()=>Array(N+1).fill(null));T[0][0]={s:0,g:0};
@@ -235,13 +237,19 @@ const upc=()=>(S.foot.list||[]).filter(m=>m.t>Date.now()&&!cfg.off.includes(m.g)
 // Recopie : nom du pari tel qu'on le cherche chez le bookmaker, lignes cochées gardées dans S.ck
 const mkt=l=>l.tot?"Total de "+(/points/.test(l.n)?"points":"buts"):l.m.two?"Vainqueur du match"+(/^(NHL|NBA)$/.test(l.m.g)?", prolongation comprise":""):"Résultat du match";
 const comboTxt=(o,k)=>`${CB[k][0]}, cote totale ${nf(o.c)} (${o.bk})\n`+o.l.map((l,n)=>`${n+1}. ${l.m.home} - ${l.m.away}, ${dh(l.m.t)}\n   ${mkt(l)} : ${l.tot?l.n:wins(l.m,l.i)} à ${nf(l.c)}`).join("\n");
+// Un bookmaker ne reçoit pas un combiné d'un coup : on l'ouvre match après match, les choix s'ajoutent au panier
+const HOME={Betclic:"https://www.betclic.fr/",Winamax:"https://www.winamax.fr/paris-sportifs",Unibet:"https://www.unibet.fr/sport",PMU:"https://paris-sportifs.pmu.fr/",NetBet:"https://www.netbet.fr/"};
+function nextBtn(o,k){const N=o.l.length,n=o.l.findIndex(l=>!S.ck?.[lref(l)+k]);
+  if(n<0)return `<div data-nx="${k}"><p class="sm"><b>Les ${N} matchs sont cochés.</b> Dans le panier ${o.bk}, choisis « Combiné » et vérifie que la cote totale est proche de ${nf(o.c)}.</p><button type="button" class="btn alt wide" data-rz="${k}">Recommencer</button></div>`;
+  const l=o.l[n];return `<div data-nx="${k}"><a class="btn wide nx" href="${esc(l.u||HOME[o.bk])}" target="_blank" rel="noopener noreferrer" data-go="${esc(k+":"+lref(l))}">Match ${n+1} sur ${N} : ouvrir ${o.bk}</a><p class="mut">${l.u?"Touche la cote":`Pas de lien direct pour ce match : « ${esc(l.m.home)} » est copié, colle-le dans la recherche. Touche la cote`} de « ${esc(l.tot?l.n:wins(l.m,l.i))} », puis reviens ici pour le match suivant.</p></div>`}
+const paintNx=k=>{const e=$(`[data-nx="${k}"]`),o=S.cbs?.[k];if(e&&o)e.outerHTML=nextBtn(o,k)};
 function comboView(){const s=state(S.foot,"foot");if(s)return s;const up=upc(),g=gate(),key=S.foot.at+"|"+up.length+"|"+Math.floor(Date.now()/6e5);const busy=S.cbs?.some(o=>o&&o.l.some(l=>S.ck?.[lref(l)+S.cbs.indexOf(o)])&&o.l.every(l=>l.m.t>Date.now()));if(S.cbk!==key&&!busy){S.ck={};S.cbk=key;S.cbs=combos(up)}
   return `<div class="card"><p style="margin-top:0"><b>${up.length} matchs analysés.</b> Pour chaque niveau, Flair garde l'assemblage qui a le plus de chances de passer.</p><p class="mut">Plus la cote monte, moins ça passe : regarde les chances, pas seulement le gain.</p></div>${S.cbs.map((o,k)=>{const[nm,lo,,,x]=CB[k];
     if(!o)return `<article class="card"><h3>${nm}</h3><p>Pas assez de matchs solides pour atteindre une cote de ${nf(lo,lo%1?1:0)}. Flair ne force pas : reviens au prochain relevé.</p></article>`;
     const st=cap(g,x),e=o.c*o.p-1,old=Math.min(...o.l.map(l=>l.m.at||S.foot.at)),R=o.l.map(lref),L=sel().filter(full),on=L.length===R.length&&R.every(i=>L.some(l=>l.r===i)),weak=o.l.reduce((a,b)=>b.p<a.p?b:a);
     return `<article class="card vd ${o.p>=.5?"p":o.p>=.2?"r":"n"}"><div class="row"><div><span class="tag">${nm}</span><div class="pn"><b>${luck(o.p)}</b></div></div><span class="cote r">${nf(o.c)}</span></div><div class="mut">${o.l.length} matchs, à jouer chez ${o.bk}</div>
     ${o.l.map((l,n)=>`<button type="button" class="cl" data-ck="${esc(k+":"+lref(l))}" aria-pressed="${!!S.ck?.[lref(l)+k]}"><span class="no" aria-hidden="true">${n+1}</span><span class="cx"><b>${esc(l.tot?l.n:wins(l.m,l.i))}</b><span class="mut lt">${esc(l.m.home)} - ${esc(l.m.away)}, ${dh(l.m.t)}</span><span class="mut lt">${mkt(l)}</span></span><span class="num"><b>${nf(l.c)}</b><span class="mut">${pc(l.p)}</span></span></button>`).join("")}
-    <p class="mut">Touche une ligne quand tu l'as recopiée.</p><button type="button" class="btn wide cpb" data-cp="${k}">Copier le combiné</button><p class="sm">${st>0?`Si tu joues : ${nf(st)} € maximum, gain possible ${nf(st*o.c)} €.`:"Limite atteinte : pas de mise proposée."} ${e<0?`À la longue : ${lose(e)}.`:"Cote un peu au-dessus du marché, à confirmer."}</p><p class="mut">Match le plus fragile : ${esc(weak.m.home)} - ${esc(weak.m.away)}. Cotes relevées ${dh(old)}, vérifie-les avant de jouer.</p>
+    <p class="mut">Une ligne cochée est déjà dans ton panier. Touche-la pour la décocher.</p>${nextBtn(o,k)}<button type="button" class="btn alt wide cpb" data-cp="${k}">Copier le combiné</button><p class="sm">${st>0?`Si tu joues : ${nf(st)} € maximum, gain possible ${nf(st*o.c)} €.`:"Limite atteinte : pas de mise proposée."} ${e<0?`À la longue : ${lose(e)}.`:"Cote un peu au-dessus du marché, à confirmer."}</p><p class="mut">Match le plus fragile : ${esc(weak.m.home)} - ${esc(weak.m.away)}. Cotes relevées ${dh(old)}, vérifie-les avant de jouer.</p>
     <button type="button" class="btn alt jb" data-cb="${k}" aria-pressed="${on}">${on?"Dans ton ticket":"Mettre dans mon ticket"}</button></article>`}).join("")}<p class="mut">Un seul match perdu et tout le combiné est perdu. Les chances viennent des cotes du marché, marge retirée. Le robot note ces combinés chaque jour sans argent : résultats dans Bankroll, partie Moteur.</p>`}
 function shield(){if(!S.foot.list)return"";
   const g=gate(),up=S.foot.list.filter(m=>m.t>Date.now()),v=up.filter(m=>best(m).good).sort((a,b)=>best(b).k-best(a).k).slice(0,3),l=[...v,...picks(up).filter(m=>!v.includes(m))].slice(0,3).map(m=>verdict(m,g));
@@ -266,7 +274,7 @@ async function loadFoot(force){
       const ev=await api(`/odds/sports/${l}/events?${k}`);
       if(!ev.some(e=>+new Date(e.commence_time)>now&&+new Date(e.commence_time)<end))return;
       const mk=BIG.includes(l)?"h2h,totals":"h2h";cost+=BIG.includes(l)?2:1;
-      const od=await api(`/odds/sports/${l}/odds?${k}&regions=eu&markets=${mk}&oddsFormat=decimal`);
+      const od=await api(`/odds/sports/${l}/odds?${k}&regions=eu&markets=${mk}&oddsFormat=decimal&includeLinks=true`);
       for(const e of od){const t=+new Date(e.commence_time);if(t>now&&t<end){const m=analyseMatch(e,l,s.title);if(m)list.push(m)}}
     }catch(e){bad.push((LG[l]||s.title)+" : "+e.message)}});
     S.foot={list,at:now,bad};set("cost",cost);set("qm",new Date().getMonth());if(!bad.length)set("foote",{at:now,list});
@@ -674,7 +682,10 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-tab]
   const ch=e.target.closest("[data-g],[data-sy],[data-tf]");if(ch){S.cx=ch.closest(".chips")?.scrollLeft||S.cx;if("g" in ch.dataset){S.g=ch.dataset.g;return draw()}
     if(ch.dataset.sy)T.s=ch.dataset.sy;if(ch.dataset.tf)T.tf=+ch.dataset.tf;S.tr=T.C[key()]?{ok:1}:{load:1};draw();await loadTr();if(S.tab==="Trading")draw();return}
   const fv=e.target.closest("[data-fv]");if(fv){S.fv=fv.dataset.fv;draw();return scrollTo(0,0)}
-  const ck=e.target.closest("[data-ck]");if(ck){const v=ck.dataset.ck,id=v.slice(2)+v[0],on=!(S.ck||={})[id];if(on)S.ck[id]=1;else delete S.ck[id];ck.setAttribute("aria-pressed",on);return}
+  const ck=e.target.closest("[data-ck]");if(ck){const v=ck.dataset.ck,id=v.slice(2)+v[0],on=!(S.ck||={})[id];if(on)S.ck[id]=1;else delete S.ck[id];ck.setAttribute("aria-pressed",on);paintNx(v[0]);return}
+  // Le lien s'ouvre d'abord, la ligne est cochée juste après
+  const nx=e.target.closest("[data-go]");if(nx){const v=nx.dataset.go,k=v[0],l=S.cbs?.[k]?.l.find(l=>lref(l)===v.slice(2));if(!l)return;if(!l.u)navigator.clipboard?.writeText(l.m.home).catch(()=>{});setTimeout(()=>{(S.ck||={})[lref(l)+k]=1;document.querySelectorAll("[data-ck]").forEach(b=>b.dataset.ck===v&&b.setAttribute("aria-pressed",true));paintNx(k)},400);return}
+  const rz=e.target.closest("[data-rz]");if(rz){const k=rz.dataset.rz;for(const l of S.cbs?.[k]?.l||[])delete S.ck[lref(l)+k];document.querySelectorAll("[data-ck]").forEach(b=>b.dataset.ck[0]===k&&b.setAttribute("aria-pressed",false));paintNx(k);return}
   const cp=e.target.closest("[data-cp]");if(cp){const k=+cp.dataset.cp,o=S.cbs?.[k];if(!o)return;let ok=true;try{await navigator.clipboard.writeText(comboTxt(o,k))}catch(x){ok=false}cp.textContent=ok?"Copié":"Copie refusée par le téléphone";setTimeout(()=>cp.textContent="Copier le combiné",1800);return}
   const cb=e.target.closest("[data-cb]");if(cb){const o=S.cbs?.[+cb.dataset.cb];if(!o)return;const was=cb.getAttribute("aria-pressed")==="true";S.nb=null;S.slip=was?[]:o.l.map(l=>({r:lref(l),l:(l.tot?l.n:wins(l.m,l.i))+" ("+l.m.home+" - "+l.m.away+")",c:vir(l.c)}));return draw()}
   const ak=e.target.closest("[data-ask]");if(ak)return ask(ak.dataset.ask);
