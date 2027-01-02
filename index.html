@@ -223,7 +223,10 @@ function verdict(M,g=gate()){
     if(st<=0)return{...o,k:"t",tag:"Bonne cote",why:full};
     return g.ok?{...o,k:"y",tag:"Joue",why:`Mise ${nf(st)} € maximum. Pas en dessous d'une cote de ${nf(need(m,i))}.${ail(m,i)}`}:{...o,k:"t",tag:"Bonne cote",why:`Petite mise : ${nf(st)} € maximum. ${g.why} Pas en dessous d'une cote de ${nf(need(m,i))}.${ail(m,i)}`}}
   const fi=M.fi,p=M.p[fi],e=M.edge?M.edge[fi]:null,o={m:M,i:fi,st:0},pay=e!==null&&e<0?` À cette cote : ${lose(e)}. Rentable à partir de ${nf(need(M,fi))}.${ail(M,fi)}`:"";
-  if(p<(M.two?.55:.5))return{...o,k:"s",tag:"Trop serré, passe",why:"Aucune équipe ne se détache."+pay};
+  // Match serré ou cote douteuse : le choix qui coûte le moins parmi tous les paris du match
+  if(p<(M.two?.55:.5)||e>.15){const c=[M,M.alt&&{...M,...M.alt,mvb:M.alt.mvb,alt:null}].filter(v=>v?.edge).flatMap(v=>v.p.map((q,i)=>({v,i,q,e:v.edge[i]}))).filter(x=>x.q>=.35&&x.e<=.15&&!(x.v.mvb&&x.v.bi===x.i)).sort((a,b)=>b.e-a.e)[0];
+    if(c){const st=cap(g,.005);return{m:c.v,i:c.i,st,k:"r",tag:"Match serré",nt:"Aucune équipe ne se détache : c'est le pari du match qui coûte le moins.",why:(st>0?`Si tu joues : ${nf(st)} € maximum.`:full)+(c.e<0?` À cette cote : ${lose(c.e)}.`:"")}}
+    if(e===null||e<=.15)return{...o,k:"r",tag:"Match serré",nt:"Aucune équipe ne se détache.",st:e===null?0:cap(g,.005),why:"Aucune équipe ne se détache."+pay}}
   const k=p>=.6?"p":"r",tag=p>=.75?"Gros favori":k==="p"?"Favori net":"Choix risqué";
   if(e===null)return{...o,k,tag,why:"Pas de cote française relevée pour ce match."};
   if(e>.15)return{...o,k:"s",tag:"Cote à vérifier",why:`${nf(M.bet[fi])}${chez(M,fi)} semble fausse ou périmée.`};
@@ -267,7 +270,7 @@ function comboPage(k){const o=S.foot.list&&getCombos()[k];if(!o)return `<div cla
 // Jour en clair : aujourd'hui, demain, puis la date
 const wh=t=>dk(t)===dk(Date.now())?"Aujourd'hui "+hm(t):dk(t)===dk(Date.now()+864e5)?"Demain "+hm(t):dh(t);
 function shield(){if(!S.foot.list)return state(S.foot,"sports");
-  const g=gate(),up=S.foot.list.filter(m=>m.t>Date.now()),v=up.filter(m=>best(m).good).sort((a,b)=>best(b).k-best(a).k).slice(0,3),l=[...v,...picks(up).filter(m=>!v.includes(m))].slice(0,3).map(m=>verdict(m,g));
+  const g=gate(),up=S.foot.list.filter(m=>m.t>Date.now()),v=up.filter(m=>best(m).good).sort((a,b)=>best(b).k-best(a).k).slice(0,3),l=[...v,...picks(up).filter(m=>!v.includes(m)),...up.filter(m=>m.bet&&!v.includes(m)&&!picks(up).includes(m)).sort((a,b)=>b.p[b.fi]-a.p[a.fi])].slice(0,3).map(m=>verdict(m,g));
   if(!l.length)return `<div class="card"><p>${up.length?`${up.length} matchs analysés, aucun favori net dans les 24 heures.`:"Aucun match dans les 48 heures."}</p></div>`;
   return `<div class="ml">${l.map(o=>`<div class="mr pr vd ${o.k}"><button class="mh" data-m="${esc(o.m.id)}"><span class="tag">${o.tag}</span><b class="pn">${esc(wins(o.m,o.i))}</b><span class="mut">${esc(o.m.home)} - ${esc(o.m.away)}</span><span class="mut">${wh(o.m.t)}</span><span class="sm"><b>${pc(o.m.p[o.i])} de chances</b>, ${o.st>0?`mise max ${nf(o.st)} €`:"pas de mise"}</span></button>${odb(o.m,o.i,o.m.bb?.[o.i]||"Betclic")}</div>`).join("")}</div>${l.every(o=>o.k==="y")?"":`<p class="mut" style="margin:0 4px">Les choix les plus solides, pas des gains assurés : joue petit, un par un.</p>`}`}
 // Rythme calé sur les crédits restants du mois, pour analyser en continu sans tomber à zéro
@@ -315,8 +318,8 @@ function matchRow(m){const o=verdict(m),B=o.m,L=m.p.length-1,rec=o.k!=="s"&&B.be
 // Page d'un match : le choix, les cotes, puis l'analyse
 function matchPage(id){const m=(S.foot.list||[]).find(m=>m.id===id);if(!m)return `<div class="card"><p>Ce match n'est plus suivi.</p></div>`;
   const tot=m.h+m.a,g=gate(),o=verdict(m,g),B=o.m,pi=B.p[o.i],e=B.edge?B.edge[o.i]:null,L=m.p.length-1,odd=!B.bet||e>.15,up=B.up&&B.up.c[o.i]>B.bet[o.i]+.005;
-  const F=[["Chances",`${ten(pi)} (${pc(pi)})`],!odd&&o.k!=="s"&&["Mise maximum",o.st>0?nf(o.st)+" €":"0 €, limite atteinte"],!odd&&["Cote minimum",nf(need(B,o.i))],!odd&&e<0&&["En moyenne",lose(e)],!odd&&up&&["Meilleure cote ailleurs",`${nf(B.up.c[o.i])} chez ${B.up.b[o.i]}`]].filter(Boolean);
-  const nt=odd?o.why:o.k==="s"?"Aucune équipe ne se détache.":o.k==="t"?g.why||"":"";
+  const F=[["Chances",`${ten(pi)} (${pc(pi)})`],!odd&&o.k!=="s"&&["Mise maximum",o.st>0?nf(o.st)+" €":"0 €, limite atteinte"],!odd&&["Rentable à partir de",nf(need(B,o.i))],!odd&&e<0&&["En moyenne",lose(e)],!odd&&up&&["Meilleure cote ailleurs",`${nf(B.up.c[o.i])} chez ${B.up.b[o.i]}`]].filter(Boolean);
+  const nt=odd?o.why:o.nt?o.nt:o.k==="t"?g.why||"":"";
   const f=m.p[m.fi],X=m.ctx,ab=X?[[m.home,X.h],[m.away,X.a]].map(([n,c])=>c&&(c.o?.length||c.b)?`<p class="sm"><b>${esc(n)} :</b> ${[c.b?"a joué la veille":"",c.o?.length?"absents "+esc(c.o.slice(0,6).join(", "))+(c.o.length>6?"…":""):""].filter(Boolean).join(", ")}.</p>`:"").join(""):"";
   const cmpT=(q)=>q.names.map((n,i)=>`<tr><td>${esc(n)}</td><td>${nf(q.bet[i])}<br><span class="mut">${esc(q.bb?.[i]||"Betclic")}</span></td><td>${nf(1/q.p[i])}</td><td class="${q.edge[i]>0?"ok":"ko"}">${sg(q.edge[i])}</td></tr>`).join("");
   return `<section><article class="card"><div class="row mut"><span>${esc(m.lg)}</span><span>${wh(m.t)}</span></div>
@@ -375,6 +378,24 @@ function rankRace(ps,c,M){
   const top=L.slice(0,7),out=L.slice(5).filter(x=>x.od>=12).sort((a,b)=>a.fr-b.fr)[0];
   if(out&&out.fr<=L.length/2&&!top.includes(out))top.push(out);else if(L[7])top.push(L[7]);
   return{L,odds,top,win:!!W.win,out:out&&out.fr<=L.length/2?out.n:null}}
+// Cheval sous-estimé : plus de chances que sa cote ne le dit. Seulement au trot, seul endroit où le moteur bat les cotes.
+// Contrôle : 3 431 courses de trot jamais vues, 1 104 chevaux retenus, rapports payés par le PMU : 98 € rendus pour 100 €, marge d'erreur 12 €.
+const sous=a=>a?.win&&a.odds?a.L.filter(x=>x.od&&x.od<=20&&x.p*x.od>1).sort((x,y)=>y.p*y.od-x.p*x.od)[0]||null:null;
+// Chances d'être placé : 3 places dès 8 partants, 2 places de 4 à 7. D'abord les cotes gagnant, puis les cotes placé du PMU.
+// Poids appris sur 139 669 chevaux, rapports internet du PMU, décembre 2025 à janvier 2027.
+const PW=[.4406,.2327,.5871,.2317],places=n=>n>=8?3:n>=4?2:0;
+function harv(P){const n=P.length,q=P.map(p=>p**.85),S=q.reduce((a,b)=>a+b,0),M=P.map((p,i)=>q.map((v,j)=>i===j?0:p*v/(S-q[i]))),h=P.map((p,i)=>p+M.reduce((t,r)=>t+r[i],0));
+  if(n>=8){const W=M.map((r,i)=>r.map((v,j)=>i===j?0:v/(S-q[i]-q[j]))),row=W.map(r=>r.reduce((a,b)=>a+b,0)),T=row.reduce((a,b)=>a+b,0);h.forEach((_,k)=>h[k]+=q[k]*(T-row[k]-W.reduce((t,r)=>t+r[k],0)))}
+  return h.map(x=>Math.max(1e-4,Math.min(.985,x)))}
+// Cotes placé du PMU, ignorées tant que moins de 200 € sont joués
+const plc=j=>j?.totalEnjeu>=2e4?Object.fromEntries((j.rapportsParticipant||[]).filter(x=>x.minRapportProbable>0&&x.maxRapportProbable>0).map(x=>[x.numPmu,[x.minRapportProbable,x.maxRapportProbable]])):null;
+// Un pari pour chaque course : le meilleur placé, le plus sûr, puis le gagnant
+function plays(a,pl){const L=a.L,n=places(L.length),lo=p=>Math.log(p/(1-p));if(!L.length)return[];const live=!!(a.odds&&n&&pl&&L.filter(x=>pl[x.n]?.[0]>0).length>=L.length*.8);
+  if(n){const H=harv(L.map(x=>a.odds?x.pm:x.p)),md=L.map(x=>live&&pl[x.n]?.[0]>0?(pl[x.n][0]+pl[x.n][1])/2:0),t=md.reduce((s,m)=>s+(m?1/m:0),0);
+    L.forEach((x,i)=>{x.pp=H[i];x.pc=null;if(live&&md[i]){const q=Math.max(.001,Math.min(.985,n/md[i]/t)),z=PW[0]+PW[1]*lo(H[i])+PW[2]*lo(q)+PW[3]*Math.log(x.pm);x.pp=1/(1+Math.exp(-z));x.pc=pl[x.n];x.pv=x.pp*md[i]}})}
+  const o=[],add=(k,ty,x,p)=>o.push({k,ty,x,p,n}),fav=a.odds?L.reduce((b,x)=>x.pm>b.pm?x:b):L[0];
+  if(n){const V=live?L.filter(x=>x.pc&&x.pp>.3).sort((x,y)=>y.pv-x.pv)[0]:null,m=V||fav;add(V?"val":"sur","Simple placé",m,m.pp);if(m!==fav)add("sur","Simple placé",fav,fav.pp)}
+  const g=sous(a)||fav;add("win","Simple gagnant",g,g.p);return o}
 /*</HIP>*/
 const analyseRace=(ps,c)=>rankRace(ps,c,S.model);
 async function pool(A,n,fn){let i=0;await Promise.all([...Array(n)].map(async()=>{while(i<A.length){const x=A[i++];await fn(x)}}))}
@@ -391,7 +412,7 @@ async function server(force){if(S.sb)return S.sb;if(!force&&Date.now()-(S.sat||0
 S.model=get("srvm",null);["hist","hdays","model"].forEach(k=>{try{localStorage.removeItem("tdm_"+k)}catch(e){}});
 function engine(){const M=S.model,nm={P:"Plat",T:"Trot",O:"Obstacle"},h=S.srvh,ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<60?m+" min":m<2880?Math.round(m/60)+" h":Math.round(m/1440)+" jours"};
   return `<h2>Robot jour et nuit</h2><div class="card">${h?`<p><b class="${Date.now()-h.at<3*36e5?"ok":"ko"}">${Date.now()-h.at<3*36e5?"Actif":"En retard"}</b>, dernier passage il y a ${ago(h.at)}.</p>`:`<p><b>Pas encore démarré.</b></p>`}<p>${S.srv?`Sports : ${S.srv.list.length} matchs suivis, dernier relevé il y a ${ago(S.srv.at)}.`:S.kbad?`<span class="ko">Sports : la clé de GitHub n'est pas la même que celle de Flair.</span>`:`<span class="warn">Sports : en attente de ta clé sur GitHub.</span>`}</p></div>
-  <h2>Moteur hippique</h2><div class="card">${M?`<h3>${nf(M.n,0)} courses étudiées, ${M.days} jours</h3>${["P","T","O"].filter(k=>M.ty[k]?.test).map(k=>{const w=M.ty[k],t=w.test;return `<details data-k="mo${k}"><summary>${nm[k]} : ${t.roi>0?"positif sur ce contrôle":"perdant, ne pas miser"}</summary><p class="sm">${w.win?`Plus précis que les cotes seules, gain confirmé sur ${w.ok||"?"} périodes sur 5.`:"Aucun avantage prouvé sur les cotes : le moteur les suit."}</p><table><tr><td>Courses de contrôle</td><td>${t.n}</td></tr><tr><td>Premier choix gagnant</td><td>${pc(t.t1)}</td></tr><tr><td>Favori du PMU gagnant</td><td>${pc(t.fv)}</td></tr><tr><td>Gagnant dans mes 3 premiers</td><td>${pc(t.t3)}</td></tr><tr><td>Chevaux du top 5 trouvés</td><td>${nf(t.q,1)} sur 5</td></tr><tr><td>ROI du premier choix</td><td class="${t.roi>0?"ok":"ko"}">${sg(t.roi)}</td></tr>${t.nv?`<tr><td>ROI des chevaux sous-estimés (${t.nv})</td><td class="${t.rv-(t.re||0)>0?"ok":t.rv>0?"warn":"ko"}">${sg(t.rv)}</td></tr>${t.re?`<tr><td>Marge d'erreur</td><td>± ${pc(t.re)}${t.rv-t.re>0?"":", rien de prouvé"}</td></tr>`:""}`:""}</table></details>`}).join("")}<p class="mut">Contrôle fait sur des courses jamais vues, aux cotes finales. Le moteur garde ses critères seulement s'ils battent nettement les cotes, sur au moins 4 périodes sur 5.</p>`:`<p>Le robot étudie les archives. Résultats bientôt.</p>`}</div>`}
+  <h2>Moteur hippique</h2><div class="card"><p>${h?.pl?.n?`<b>Simple placé conseillé, vérifié en direct :</b> ${h.pl.n} courses, ${pc(h.pl.w/h.pl.n)} de réussite, ${nf(h.pl.g/h.pl.n*100,0)} € rendus pour 100 € joués.${h.pl.n<1000?" Trop peu de courses pour conclure.":""}`:"Le robot note désormais le simple placé conseillé de chaque course française. Premiers résultats bientôt."}</p>${M?`<h3>${nf(M.n,0)} courses étudiées, ${M.days} jours</h3>${["P","T","O"].filter(k=>M.ty[k]?.test).map(k=>{const w=M.ty[k],t=w.test;return `<details data-k="mo${k}"><summary>${nm[k]} : ${t.roi>0?"positif sur ce contrôle":"perdant, ne pas miser"}</summary><p class="sm">${w.win?`Plus précis que les cotes seules, gain confirmé sur ${w.ok||"?"} périodes sur 5.`:"Aucun avantage prouvé sur les cotes : le moteur les suit."}</p><table><tr><td>Courses de contrôle</td><td>${t.n}</td></tr><tr><td>Premier choix gagnant</td><td>${pc(t.t1)}</td></tr><tr><td>Favori du PMU gagnant</td><td>${pc(t.fv)}</td></tr><tr><td>Gagnant dans mes 3 premiers</td><td>${pc(t.t3)}</td></tr><tr><td>Chevaux du top 5 trouvés</td><td>${nf(t.q,1)} sur 5</td></tr><tr><td>ROI du premier choix</td><td class="${t.roi>0?"ok":"ko"}">${sg(t.roi)}</td></tr>${t.nv?`<tr><td>ROI des chevaux sous-estimés (${t.nv})</td><td class="${t.rv-(t.re||0)>0?"ok":t.rv>0?"warn":"ko"}">${sg(t.rv)}</td></tr>${t.re?`<tr><td>Marge d'erreur</td><td>± ${pc(t.re)}${t.rv-t.re>0?"":", rien de prouvé"}</td></tr>`:""}`:""}</table></details>`}).join("")}<p class="mut">Contrôle fait sur des courses jamais vues, aux cotes finales. Le moteur garde ses critères seulement s'ils battent nettement les cotes, sur au moins 4 périodes sur 5.</p>`:`<p>Le robot étudie les archives. Résultats bientôt.</p>`}</div>`}
 
 function unord(ps){let t=0;const rec=(left,rem,p)=>{if(!left.length){t+=p;return}left.forEach((x,i)=>rec(left.filter((_,j)=>j!==i),rem-x,p*x/rem))};rec(ps,1,1);return t}
 function why(x,N){const a=[],b=[],l3=x.m.filter(v=>v<=3).length,dis=x.m.filter(v=>v===12).length,z0=x.m.filter(v=>v===11).length;
@@ -415,19 +436,21 @@ function why(x,N){const a=[],b=[],l3=x.m.filter(v=>v<=3).length,dis=x.m.filter(v
 async function loadHip(){
   const old=S.hip.cs?S.hip:null;if(!old){S.hip={load:1};draw()}
   try{const prog=async d=>{const cs=[],j=await api("/pmu/"+d);
-      for(const r of j.programme.reunions||[])for(const c of r.courses||[])cs.push({...c,R:c.numReunion||r.numOfficiel,C:c.numOrdre,h:hn(r.hippodrome?.libelleLong),hip:r.hippodrome?.libelleCourt||r.hippodrome?.libelleLong||""});
+      for(const r of j.programme.reunions||[])for(const c of r.courses||[])cs.push({...c,fr:(r.pays?.code||"FRA")==="FRA",R:c.numReunion||r.numOfficiel,C:c.numOrdre,h:hn(r.hippodrome?.libelleLong),hip:r.hippodrome?.libelleCourt||r.hippodrome?.libelleLong||""});
       return cs.sort((a,b)=>a.heureDepart-b.heureDepart)};
     let d=pdate(Date.now()),cs=await prog(d),dem=false;
     if(cs.length&&cs.every(c=>c.heureDepart<Date.now()-6e5))try{const d2=pdate(Date.now()+864e5),c2=await prog(d2);if(c2.length){d=d2;cs=c2;dem=true}}catch(e){}
     if(!cs.length)throw Error("Aucune course au programme aujourd'hui.");
     const q=cs.find(c=>has(c,"QUINTE_PLUS"))||cs.find(c=>has(c,"TIERCE"));
     S.hip={d,cs,dem,q:q?q.R+"-"+q.C:null,an:{}};S.hip.an=old&&old.d===d?old.an:{};S.hip.sel=old&&old.d===d?old.sel:S.hip.q||cs[0].R+"-"+cs[0].C;S.hip.at=Date.now();
-    await Promise.all([...new Set([S.hip.q,S.hip.sel])].filter(Boolean).map(loadRace));
+    await Promise.all(watch().map(loadRace));
   }catch(e){S.hip=old?{...old,at:Date.now()}:{err:e.message}}
 }
+// Courses tenues à jour : le Quinté+, celle affichée et les prochaines
+const watch=()=>[...new Set([S.hip.q,S.hip.sel,...nextR().map(rid)])].filter(Boolean);
 const course=id=>S.hip.cs?.find(c=>c.R+"-"+c.C===id);
 async function loadRace(id){const c=course(id);if(!c)return;if(!S.model)await server();
-  try{const j=await api(`/pmu/${S.hip.d}/R${c.R}/C${c.C}/participants`),k=runs(await api(`/pmu/${S.hip.d}/R${c.R}/C${c.C}/performances-detaillees/pretty`).catch(()=>null));(j.participants||[]).forEach(p=>p.k=k[p.numPmu]);const a=analyseRace(j.participants||[],c);if(!a)throw Error("Partants pas encore publiés.");S.hip.an[id]=a;
+  try{const u=`/pmu/${S.hip.d}/R${c.R}/C${c.C}/`,[j,pf,rp]=await Promise.all([api(u+"participants"),api(u+"performances-detaillees/pretty").catch(()=>null),api(u+"rapports/E_SIMPLE_PLACE").catch(()=>null)]),k=runs(pf);(j.participants||[]).forEach(p=>p.k=k[p.numPmu]);const a=analyseRace(j.participants||[],c);if(!a)throw Error("Partants pas encore publiés.");a.pl=plays(a,plc(rp));S.hip.an[id]=a;
     if(id===S.hip.q&&a.odds&&Date.now()<c.heureDepart){const J=get("auto",[]).filter(x=>x.id!==S.hip.d+id);J.push({id:S.hip.d+id,k:"hip",d:S.hip.d,R:c.R,C:c.C,t:c.heureDepart,lab:c.libelle,pick:a.top[0].n+" "+a.top[0].nom,n:a.top[0].n,sel:a.top.map(x=>x.n),c:a.top[0].od});set("auto",J)}
   }catch(e){S.hip.an[id]={err:e.message}}}
 const low=t=>String(t||"").toLowerCase();
@@ -436,15 +459,19 @@ const until=t=>{const m=Math.round((t-Date.now())/6e4);return m<=0?"":m<60?`Dép
 // Tiercé absent : 175 courses, trop peu pour une moyenne fiable.
 const BACK=[["Simple placé",95],["Couplé placé",88],["Simple gagnant",87],["2 sur 4",85],["Couplé gagnant",83],["Mini Multi en 6",67],["Multi en 7",66],["Trio",63],["Quarté+",63],["Quinté+",61],["Multi en 4",42]];
 const backCard=()=>`<div class="card"><table><tr><th>Pour 100 € joués</th><th>Récupéré</th><th>Perdu</th></tr>${BACK.map(([n,v])=>`<tr><td>${n}</td><td>${v} €</td><td class="${v<80?"ko":"warn"}">${100-v} €</td></tr>`).join("")}</table><p class="mut">Moyenne sur 6 094 courses, du 6 juillet au 29 décembre 2026, avec les rapports payés par le PMU, en jouant les chevaux les plus joués. Aucun de ces paris n'est gagnant dans la durée.</p><p class="sm">À éviter : les chevaux à plus de 40 contre 1. En gagnant, ils rendent 51 € pour 100 € joués.</p></div>`;
-// Cheval sous-estimé : plus de chances que sa cote ne le dit. Seulement au trot, seul endroit où le moteur bat les cotes.
-// Contrôle : 3 431 courses de trot jamais vues, 1 104 chevaux retenus, rapports payés par le PMU : 98 € rendus pour 100 €, marge d'erreur 12 €.
-const sous=a=>a?.win&&a.odds?a.L.filter(x=>x.od&&x.od<=20&&x.p*x.od>1).sort((x,y)=>y.p*y.od-x.p*x.od)[0]||null:null;
-function playCard(c,a){if(!a.odds||c.heureDepart<Date.now())return"";const x=sous(a);
-  return x?`<h2>Le cheval à jouer</h2><div class="card vd t"><span class="tag">Simple gagnant</span><div class="row"><b class="big r">${x.n} ${esc(cap1(x.nom))}</b><span class="cote r">${nf(x.od,1)}</span></div><table class="fa"><tr><td>Chances</td><td>${pc(x.p)}</td></tr><tr><td>Cote minimum</td><td>${nf(1/x.p,1)}</td></tr></table><p class="sm">Vérifie la cote 5 minutes avant le départ : en dessous du minimum, passe. Joue la plus petite mise : en test, ces chevaux rendent à peu près la mise, sans gain prouvé.</p><button class="btn alt jb" data-bet="${esc(JSON.stringify({k:"hip",ty:"Simple gagnant",c:vir(x.od),lab:`${c.hip} R${c.R}C${c.C} : ${x.n}`}))}">J'ai joué ce cheval</button></div>`
-    :`<div class="card"><p style="margin:0"><b>Passe cette course.</b> ${a.win?"Aucun cheval n'est assez bien payé.":"Hors trot, mon moteur ne bat pas les cotes."}</p></div>`}
-// Accueil : chevaux retenus par le robot dans les courses à venir
-function horses(){const l=(S.srvh?.J||[]).filter(x=>x.k==="hipv"&&x.r===undefined&&x.t>Date.now()).sort((a,b)=>a.t-b.t).slice(0,3),hip=x=>{const c=S.hip.cs?.find(c=>c.R===x.R&&c.C===x.C&&S.hip.d===x.d);return c?cap1(c.hip)+", ":""};
-  return l.length?`<div class="ml">${l.map(x=>`<div class="mr"><button class="mh" data-race="${x.R}-${x.C}"><span class="row mut"><span>${esc(hip(x))}R${x.R} C${x.C}</span><span>${hm(x.t)}</span></span><span class="t"><span>${esc(x.n+" "+cap1(x.pick.replace(/^\d+ /,"")))}</span><span>${nf(x.c,1)}</span></span><span class="mut">Simple gagnant, petite mise</span></button></div>`).join("")}</div>`:`<div class="card"><p style="margin:0">Aucun pour l'instant. Ils apparaissent dans les 40 minutes avant une course de trot.</p></div>`}
+// Rendu mesuré sur 7 124 courses jamais vues, rapports internet du PMU. « val » : 104 € avec les cotes finales, 95 à 102 € quand elles bougent avant le départ.
+const PR={val:["Meilleur rapport","95 à 104 €"],sur:["Le plus sûr","96 €"],win:["Gain plus élevé","95 €"]};
+const pays=o=>o.k==="win"?o.x.od?nf(o.x.od,1):"-":o.x.pc?`${nf(o.x.pc[0],1)} à ${nf(o.x.pc[1],1)}`:"-",chance=o=>`${o.p<.05?"Moins d'1 chance":Math.max(1,Math.round(o.p*10))+" chance"+(o.p>=.15?"s":"")} sur 10 ${o.k==="win"?"de gagner":`d'être dans les ${o.n} premiers`}`;
+// Mise hippique : 1 % de la bankroll, 1 € au moins, dans les limites fixées dans les réglages
+function hmise(){const lost=-net(reals("hip"));if(lost>=cfg.bh||room()<1||-net(today(reals("foot","hip")))>=bank()*.05&&today(reals("foot","hip")).length)return 0;return Math.max(1,Math.floor(Math.min(bank()*.01,room(),cfg.bh-lost)))}
+const note=(c,o)=>esc(JSON.stringify({k:"hip",ty:o.ty,...(o.k==="win"&&o.x.od?{c:vir(o.x.od)}:{}),m:String(hmise()||""),lab:`${c.hip} R${c.R}C${c.C} : ${o.x.n}`}));
+function playCard(c,a){if(c.heureDepart<Date.now()||!a.pl?.length)return"";const[o,...R]=a.pl,st=hmise(),pv=S.srvh?.pl;
+  return `<h2>Le pari à jouer</h2><div class="card vd t"><span class="tag">${o.ty}</span><div class="row"><b class="big r">${o.x.n} ${esc(cap1(o.x.nom))}</b><span class="cote r" style="white-space:nowrap">${pays(o)}</span></div><p><b>${chance(o)}</b></p><table class="fa"><tr><td>Mise conseillée</td><td>${st?st+" €":"0 €, limite atteinte"}</td></tr><tr><td>Rendu pour 100 € joués</td><td>${PR[o.k][1]}</td></tr></table>${a.odds?"":`<p class="sm">Cotes pas encore ouvertes : choix provisoire, fait sur la forme. Reviens 15 minutes avant le départ.</p>`}${c.fr===false?`<p class="sm">Course étrangère : mes chiffres sont mesurés sur les courses françaises.</p>`:""}<button class="btn jb" data-bet="${note(c,o)}">J'ai joué ce pari</button></div>
+  <h2>Autres paris possibles</h2><div class="ml">${R.map(o=>`<div class="mr pr"><button class="mh" data-h="${o.x.n}"><span class="tag">${PR[o.k][0]}</span><b class="pn">${o.x.n} ${esc(cap1(o.x.nom))}</b><span class="mut">${o.ty}, cote ${pays(o)}</span><span class="mut">${chance(o)}</span><span class="mut">${o.k==="sur"?91:95} € rendus pour 100 € joués</span></button><button class="btn alt" data-bet="${note(c,o)}">Noter</button></div>`).join("")}</div>${pv?.n>=50?`<p class="mut" style="margin:0 4px">Vérifié en direct par le robot, sans argent : ${pv.n} courses, ${nf(pv.g/pv.n*100,0)} € rendus pour 100 € joués.</p>`:""}`}
+// Accueil : les prochaines courses françaises, chacune avec son pari
+const nextR=()=>{const l=(S.hip.cs||[]).filter(c=>c.heureDepart>Date.now()+3e4),f=l.filter(c=>c.fr);return(f.length?f:l).slice(0,4)},rid=c=>c.R+"-"+c.C;
+function horses(){const s=state(S.hip);if(s)return s;const l=nextR();
+  return l.length?`<div class="ml">${l.map(c=>{const a=S.hip.an?.[rid(c)],o=a?.pl?.[0];return `<div class="mr"><button class="mh" data-race="${rid(c)}"><span class="row mut"><span>${esc(cap1(c.hip))}, course ${c.C}</span><span>${hm(c.heureDepart)}</span></span>${o?`<span class="t"><span>${o.x.n} ${esc(cap1(o.x.nom))}</span><span>${pays(o)}</span></span><span class="mut">${o.ty}, ${low(chance(o)).split(" d'")[0].split(" de ")[0]}</span>`:`<span class="mut">${a?.err?esc(a.err):"Analyse en cours…"}</span>`}</button></div>`}).join("")}</div>`:`<div class="card"><p style="margin:0">Plus de course aujourd'hui.</p></div>`}
 function raceView(id,mini){const c=course(id),a=S.hip.an?.[id];if(!c)return"";
   const ar=arr(c),head=`<div class="row"><span class="mut">${esc(c.hip)}, R${c.R} C${c.C}</span><span class="when">${hm(c.heureDepart)}</span></div><h3>${esc(low(c.libelle))}</h3><div class="mut">${esc(low(String(c.specialite||c.discipline||"").replace(/_/g," "))).replace("attele","attelé").replace("monte","monté")}, ${c.distance||"?"} m, ${c.nombreDeclaresPartants||"?"} partants</div>`,
     st=ar.length?`<p class="note"><b>Arrivée : ${ar.slice(0,5).join(" - ")}</b></p>`:until(c.heureDepart)?"":`<p class="note">Course partie ou terminée.</p>`;
@@ -456,7 +483,7 @@ function raceView(id,mini){const c=course(id),a=S.hip.an?.[id];if(!c)return"";
   let h=`<article class="hero">${head}<div class="line">${t?`<div class="brk top">Tiercé</div>`:""}${T.slice(0,n).map(tile).join("")}${q?`<div class="brk">Quinté+</div>`:""}</div>
     ${T.length>n?`<div class="more"><span>En complément</span>${T.slice(n).map(x=>`<button data-h="${x.n}" aria-label="Voir le ${x.n}">${x.n}</button>`).join("")}</div>`:""}
     ${st}${a.odds?"":`<p class="note"><b>Classement provisoire.</b> Les cotes ne sont pas ouvertes : il repose sur la forme seule. Actualise 30 minutes avant le départ.</p>`}</article>`;
-  h+=playCard(c,a)+`<div class="card"><h3>${esc(lec[0].toUpperCase()+lec.slice(1))}</h3>${until(c.heureDepart)?`<p class="mut">${until(c.heureDepart)}</p>`:""}${t?`<p class="mut">Chance estimée dans le désordre : tiercé 1 sur ${nf(1/unord(T.slice(0,3).map(x=>x.p)),0)}${q?`, quinté 1 sur ${nf(1/unord(T.slice(0,5).map(x=>x.p)),0)}`:""}.</p><p><b>Mise conseillée : 0 €.</b> Sur ces paris, la part gardée par le PMU est trop lourde pour espérer gagner dans la durée.</p>`:""}<button class="btn alt jb" data-bet="${esc(JSON.stringify({k:"hip",ty:t?"Tiercé":"Simple gagnant",lab:`${c.hip} R${c.R}C${c.C} : ${T.slice(0,t?3:1).map(x=>x.n).join("-")}`}))}">J'ai joué cette course</button></div>`;
+  h+=playCard(c,a)+`<h2>${t?q?"Tiercé et Quinté+":"Tiercé":"La course"}</h2><div class="card"><h3>${esc(lec[0].toUpperCase()+lec.slice(1))}</h3>${until(c.heureDepart)?`<p class="mut">${until(c.heureDepart)}</p>`:""}${t?`<p class="mut">Chance estimée dans le désordre : tiercé 1 sur ${nf(1/unord(T.slice(0,3).map(x=>x.p)),0)}${q?`, quinté 1 sur ${nf(1/unord(T.slice(0,5).map(x=>x.p)),0)}`:""}.</p><p>Pour tenter le gros lot, joue les numéros dans l'ordre affiché, avec la mise de base. Ces paris rendent environ 61 € pour 100 € joués, contre 96 € en simple placé.</p>`:""}${t&&until(c.heureDepart)?`<button class="btn alt jb" data-bet="${esc(JSON.stringify({k:"hip",ty:"Tiercé",lab:`${c.hip} R${c.R}C${c.C} : ${T.slice(0,3).map(x=>x.n).join("-")}`}))}">J'ai joué ce tiercé</button>`:""}</div>`;
   const rv=S.rv||"fav";h+=`<div class="seg" role="group" aria-label="Détail de la course" style="margin-top:24px">${[["fav","Mes chevaux"],["all","Partants"],["back","Rendements"]].map(([k,l])=>`<button data-rv="${k}" aria-pressed="${rv===k}">${l}</button>`).join("")}</div>`;
   if(rv==="back")return h+backCard();
   if(rv==="fav")return h+`<div class="list">${T.map((x,i)=>{const w=why(x,a.L.length);return `<details data-k="h${id}-${x.n}" id="h${x.n}"><summary><span class="no ${i<3?"t":""}">${x.n}</span><span style="min-width:0"><span class="nm">${esc(low(x.nom))}</span><span class="pb" style="display:block"><i style="width:${Math.max(3,x.p/T[0].p*100)}%"></i></span></span><b class="r">${pc(x.p)}</b></summary><div class="in">${x.n===a.out?`<p><b>Outsider à surveiller</b></p>`:""}${w.a.length?`<p class="ok"><b>Pour :</b> ${esc(w.a.join(", "))}.</p>`:""}${w.b.length?`<p class="ko"><b>Contre :</b> ${esc(w.b.join(", "))}.</p>`:""}${!w.a.length&&!w.b.length?`<p>Profil moyen, sans signal marqué.</p>`:""}<p class="mut">${x.od?`Cote ${nf(x.od,1)}. `:""}Musique ${esc(x.mus)}. ${esc(x.jock)}, entraîneur ${esc(x.ent)}.</p></div></details>`}).join("")}</div>`;
@@ -611,7 +638,9 @@ function readBet(q){
     else if(best.h&&best.a){const w=q.search(/gagn|vainqueur|victoire|l emporte|bat /);if(w>=0){const pos=n=>Math.max(...nz(n).split(/[^a-z0-9]+/).filter(x=>x.length>2).map(x=>{const i=q.lastIndexOf(x,w);return i}));const ph=pos(m.home),pa=pos(m.away);pick=/bat /.test(q)?(ph>=0&&(pa<0||pa>ph)&&pa<0?0:pa>=0&&ph<0?L:ph>pa?0:L):ph>pa?0:L}else pick=m.bi}
     else pick=best.h?0:L}
   return{m:best?.m,pick,odd,bet}}
-function sportVerdict(b){if(b.m.alt?.tot===2.5&&/^(over|under)$/.test(b.pick))b={...b,m:{...b.m,...b.m.alt,alt:null},pick:b.pick==="over"?0:1};const m=b.m,i=b.pick,special=typeof i==="string",p=i==="over"?m.over:i==="under"?1-m.over:i==="btts"?m.btts:m.p[i],lab=i==="over"?"Plus de 2,5 buts":i==="under"?"Moins de 2,5 buts":i==="btts"?"Les deux équipes marquent":m.names[i],
+// Un refus est toujours suivi du pari que Flair choisirait sur ce match
+function sportVerdict(b){const o=sv0(b),M=(S.foot.list||[]).find(m=>m.id===b.m.id);if(o.k==="n"&&M?.bet){const w=verdict(M);if(w.m.bet&&w.k!=="s"&&!(w.i===b.pick&&!w.m.tot===!b.m.tot))o.why.push(`Mon choix sur ce match : ${wins(w.m,w.i)} à ${nf(w.m.bet[w.i])}${chez(w.m,w.i)}, ${low(w.tag)}.`)}return o}
+function sv0(b){if(b.m.alt?.tot===2.5&&/^(over|under)$/.test(b.pick))b={...b,m:{...b.m,...b.m.alt,alt:null},pick:b.pick==="over"?0:1};const m=b.m,i=b.pick,special=typeof i==="string",p=i==="over"?m.over:i==="under"?1-m.over:i==="btts"?m.btts:m.p[i],lab=i==="over"?"Plus de 2,5 buts":i==="under"?"Moins de 2,5 buts":i==="btts"?"Les deux équipes marquent":m.names[i],
     sd=special?.03:(m.sd?.[i]??.02),c=b.odd||(!special&&m.bet?m.bet[i]:null),min=1.02/Math.max(.01,p-sd),g=gate(),o={t:lab+(c?" à "+nf(c)+(b.odd||special?"":chez(m,i)):""),sub:`${m.home} - ${m.away}, ${m.lg}, ${dh(m.t)}`,why:[],m,i,c,p,special};
   o.why.push(`Chances estimées : ${pc(p)}, d'après ${m.n} bookmakers comparés.`);
   if(!c){o.v="Il manque la cote";o.k="q";o.why.push(`Donne-moi la cote. Il faut au moins ${nf(min)} pour que ce soit intéressant.`);return o}
@@ -632,14 +661,15 @@ async function horseVerdict(q){
   if(id&&!course(id))return{v:"Course introuvable",k:"q",why:[`Pas de R${rc[1]}C${rc[2]} au programme.`]};
   if(!id)for(const[k,a]of all){const h=a.L.find(h=>word(q,nz(h.nom)));if(h){id=k;x=h.n}}
   id=id||S.hip.q||S.hip.sel;if(!S.hip.an[id]?.L)await loadRace(id);const a=S.hip.an[id],c=course(id);if(!a?.L)return{v:"Pas encore de données",k:"q",why:["Les partants de cette course ne sont pas publiés."]};
-  const sub=`${c.hip} R${c.R}C${c.C}, ${hm(c.heureDepart)}`,T=a.top;
+  const sub=`${c.hip} R${c.R}C${c.C}, ${hm(c.heureDepart)}`,T=a.top,o=a.pl?.[0],mine=o?`Le pari à jouer dans cette course : ${o.ty.toLowerCase()} du ${o.x.n} ${low(o.x.nom)}. ${chance(o)}, cote ${pays(o)}.`:"",st=hmise(),ms=st?`${st} € conseillé${st>1?"s":""}`:"limite du jour atteinte";
   if(c.heureDepart<Date.now())return{v:"Trop tard",k:"n",sub,why:["La course est partie ou terminée."]};
   const combo=/quinte|tierce|quarte|multi|couple|2 sur 4/.test(q),nq=q.replace(/r\s?\d+\s?c\s?\d+/,"").replace(/\d+([.,]\d+)?\s*(€|euros?)/g,"").replace(/\d+[.,]\d+/g,"");
   if(!x&&!combo){const m=nq.match(/(?:\ble|\bn°?|numero|cheval)\s*(\d{1,2})\b/);if(m)x=+m[1]}
-  if(!x)return{t:combo?"Jeu combiné PMU":"Course du jour",sub,v:"Non, pas avec de l'argent",k:"n",why:[`Mon classement : ${T.slice(0,5).map(h=>h.n).join(" - ")}${a.odds?"":" (provisoire, cotes pas ouvertes)"}.`,T.length>=5?`Chance d'avoir ces 5 chevaux dans le désordre : environ 1 sur ${nf(1/unord(T.slice(0,5).map(h=>h.p)),0)}.`:"",(()=>{const k=[["Quinté+",/quinte/],["Quarté+",/quarte/],["2 sur 4",/2 sur 4/],["Multi en 7",/multi/],["Couplé placé",/couple/]].find(x=>x[1].test(q)),v=k&&BACK.find(x=>x[0]===k[0])[1];return v?`${k[0]} : ${v} € récupérés en moyenne pour 100 € joués, mesuré sur les courses de juillet à décembre 2026.`:""})(),"Le PMU garde une trop grosse part des mises sur ces paris pour gagner dans la durée."].filter(Boolean)};
+  if(!x&&!combo&&o)return{t:`${o.x.n} ${low(o.x.nom)}, ${o.ty.toLowerCase()}`,sub,v:st?`Oui, ${ms}`:"Limite du jour atteinte",k:st?"p":"r",why:[mine,`Rendu en test : ${PR[o.k][1]} pour 100 € joués.`]};
+  if(!x)return{t:combo?"Jeu combiné PMU":"Course du jour",sub,v:"Pour le plaisir, mise de base",k:"r",why:[mine,`Mon classement : ${T.slice(0,5).map(h=>h.n).join(" - ")}${a.odds?"":" (provisoire, cotes pas ouvertes)"}.`,T.length>=5?`Chance d'avoir ces 5 chevaux dans le désordre : environ 1 sur ${nf(1/unord(T.slice(0,5).map(h=>h.p)),0)}.`:"",(()=>{const k=[["Quinté+",/quinte/],["Quarté+",/quarte/],["2 sur 4",/2 sur 4/],["Multi en 7",/multi/],["Couplé placé",/couple/]].find(x=>x[1].test(q)),v=k&&BACK.find(x=>x[0]===k[0])[1];return v?`${k[0]} : ${v} € récupérés en moyenne pour 100 € joués, mesuré sur les courses de juillet à décembre 2026.`:""})(),"Le PMU garde une trop grosse part des mises sur ces paris pour gagner dans la durée."].filter(Boolean)};
   const h=a.L.find(h=>h.n===x);if(!h)return{v:"Cheval introuvable",k:"q",sub,why:[`Le ${x} n'est pas partant dans cette course.`]};
   const w=why(h,a.L.length),od=readBet(q).odd||h.od,e=od?h.p*od-1:null;
-  return{t:`${h.n} ${low(h.nom)}${od?" à "+nf(od,1):""}`,sub,v:od?"Non, pas avec de l'argent":"Attends les cotes",k:od?"n":"q",why:[`Chances de gagner : ${pc(h.p,1)}, classé ${h.r}${h.r===1?"er":"e"} sur ${a.L.length}.`,e!==null?(e<0?`En moyenne tu perds ${nf(-e*10)} € pour 10 € joués.`:`Mon calcul donne ${sg(e)}, mais mon moteur hippique n'a pas prouvé qu'il bat le PMU.`):"Reviens 30 minutes avant le départ.",w.a.length?"Pour : "+w.a.join(", ")+".":"",w.b.length?"Contre : "+w.b.join(", ")+".":""].filter(Boolean)}}
+  return{t:`${h.n} ${low(h.nom)}${od?" à "+nf(od,1):""}`,sub,v:!od?"Attends les cotes":h.pp>=.5?`En placé : ${ms}`:h.pp>=.3?"Risqué : mise minimum":"Peu de chances, à éviter",k:!od?"q":h.pp>=.5&&st?"p":h.pp>=.3?"r":"n",why:[h.pp?`Chances d'être placé : ${pc(h.pp)}${h.pc?`, cote ${nf(h.pc[0],1)} à ${nf(h.pc[1],1)}`:""}.`:"",`Chances de gagner : ${pc(h.p,1)}, classé ${h.r}${h.r===1?"er":"e"} sur ${a.L.length}.`,o&&o.x!==h?mine:"",e!==null?(e<0?`En gagnant, tu perds en moyenne ${nf(-e*10)} € pour 10 € joués.`:`Mon calcul donne ${sg(e)}, mais mon moteur hippique n'a pas prouvé qu'il bat le PMU.`):"Reviens 30 minutes avant le départ.",w.a.length?"Pour : "+w.a.join(", ")+".":"",w.b.length?"Contre : "+w.b.join(", ")+".":""].filter(Boolean)}}
 async function tradeVerdict(q,sy){
   if(!cfg.tk)return{v:"Il manque la clé trading",k:"q",why:["Ajoute-la dans Réglages, en haut à droite."]};
   const tf=numq(q,/\b(1|5|15) ?m(?:in|n)?\b/);T.s=sy;if(tf)T.tf=tf;await loadTr(true);const o=T.C[key()],x=o&&analyseSym(o.v,SY[sy][2]);
@@ -655,7 +685,7 @@ async function tradeVerdict(q,sy){
   return{tr:test,t:`${sy}${want?want>0?", achat":", vente":""}, ${T.tf} min`,sub:`Prix ${nf(T.px[sy]||x.px,SY[sy][0])}`,v:bad.length?"Non, conditions pas réunies":"Aucun signal contraire",k:bad.length?"n":"q",why:bad.length?bad:[`Tendance ${x.dir>0?"haussière":"baissière"}, juste ${pc(rel)} du temps récemment.`,`Stop à ${nf(stop,SY[sy][0])} de distance, ${nf(rk)} € de perte maximale, soit ${nf(lot,sy==="BTC/USD"?4:2)} ${sy==="BTC/USD"?"BTC":"lot"}.`,...(test?[`Stop ${nf(test.sl,d)}, objectif ${nf(test.tp,d)}.`]:[]),"Ce n'est pas un conseil d'achat ou de vente : la décision reste la tienne. Teste en démo."]}}
 function bestBets(){const l=(S.foot.list||[]).map(best).filter(m=>m.t>Date.now()&&m.edge).sort((x,y)=>(y.good-x.good)||y.k-x.k||y.edge[y.bi]-x.edge[x.bi]);const g=l.filter(m=>m.good);
   if(!g.length){const up=(S.foot.list||[]).filter(m=>m.t>Date.now()),fv=picks(up);if(!up.length)return{v:"Aucun match suivi",k:"q",why:["Rien dans les 48 prochaines heures."]};
-    if(!fv.length)return{v:"Aucun favori net",k:"n",why:["Rien d'assez solide dans les 24 heures. Regarde plus tard."]};
+    if(!fv.length){const m=up.filter(m=>m.bet).sort((a,b)=>b.p[b.fi]-a.p[a.fi])[0];return m?sportVerdict({m,pick:m.fi}):{v:"Pas de cote française",k:"q",why:["Aucune cote relevée pour l'instant. Redemande après le prochain passage."]}}
     return{...sportVerdict({m:fv[0],pick:fv[0].fi}),extra:fv.length>1?"Ensuite : "+fv.slice(1).map(m=>`${wins(m,m.fi)} à ${nf(m.bet[m.fi])}${chez(m,m.fi)}`).join(", ")+".":""}}
   return{...sportVerdict({m:g[0],pick:g[0].bi}),extra:g.length>1?"Ensuite : "+g.slice(1,3).map(m=>`${m.names[m.bi]} à ${nf(m.bet[m.bi])}${chez(m,m.bi)}`).join(", ")+".":""}}
 async function answer(raw){const q=nz(raw);
@@ -692,7 +722,7 @@ function footList(){const s=state(S.foot,"sports");if(s)return s;const l=sorted(
 function home(){return `<section><button class="ab" data-tab="Robot"><svg viewBox="0 0 24 24" aria-hidden="true">${IC.Robot}</svg>Un pari en tête ? Demande à Flair</button>
   <div class="hh"><h2>Mes choix du jour</h2><button class="lk" data-tab="Foot" data-fv="match">Tous les matchs</button></div>${shield()}
   ${S.foot.list?`<div class="hh"><h2>Combinés du jour</h2></div>${comboTiles()}`:""}
-  <h2>Chevaux à jouer</h2>${horses()}<h2>${S.hip.q&&!has(course(S.hip.q),"QUINTE_PLUS")?"Tiercé":"Quinté+"} ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||(S.hip.q?raceView(S.hip.q,true):`<div class="card">Pas de Quinté+ trouvé au programme.</div>`)}</section>`}
+  <div class="hh"><h2>Prochaines courses</h2><button class="lk" data-tab="Hippique">Toutes les courses</button></div>${horses()}<h2>${S.hip.q&&!has(course(S.hip.q),"QUINTE_PLUS")?"Tiercé":"Quinté+"} ${S.hip.dem?"de demain":"du jour"}</h2>${state(S.hip)||(S.hip.q?raceView(S.hip.q,true):`<div class="card">Pas de Quinté+ trouvé au programme.</div>`)}</section>`}
 function sports(){const v=S.fv||"match";return `<section><div class="seg" role="group" aria-label="Paris sportifs">${[["match","Matchs"],["combo","Combinés"]].map(([k,l])=>`<button data-fv="${k}" aria-pressed="${v===k}">${l}</button>`).join("")}</div>${v==="combo"?comboView():`<div class="chips" data-c="g" role="group" aria-label="Sport">${["",...GR.filter(g=>!cfg.off.includes(g))].map(g=>`<button data-g="${g}" aria-pressed="${(S.g||"")===g}">${g||"Tout"}</button>`).join("")}</div>${S.foot.list?`<p class="mut" style="margin:0 4px">En jaune, le choix de Flair. Touche un match pour voir l'analyse.</p>`:""}${footList()}`}</section>`}
 function draw(){
   const op=[...document.querySelectorAll("details[open][data-k]")].map(d=>d.dataset.k),cx={};document.querySelectorAll(".chips[data-c]").forEach(c=>cx[c.dataset.c]=c.scrollLeft);
@@ -718,9 +748,9 @@ async function all(force){await Promise.all([loadFoot(force).then(()=>free()&&dr
 // Boucle continue tant que Flair est à l'écran
 async function loop(){if(document.hidden||S.run||!S.last)return;S.run=1;try{let ch=false;
     if(cfg.fk&&!S.foot.need)ch=await loadFoot(false)||ch;
-    if(S.hip.cs){const nx=[S.hip.q,S.hip.sel].map(course).filter(Boolean).some(c=>c.heureDepart>Date.now()&&c.heureDepart-Date.now()<36e5);
+    if(S.hip.cs){const nx=watch().map(course).filter(Boolean).some(c=>c.heureDepart>Date.now()&&c.heureDepart-Date.now()<36e5);
       if(Date.now()-S.hip.at>6e5){await loadHip();ch=true}
-      else if(nx&&Date.now()-(S.rt||0)>6e4){S.rt=Date.now();await Promise.all([...new Set([S.hip.q,S.hip.sel])].filter(Boolean).map(loadRace));ch=true}
+      else if(nx&&Date.now()-(S.rt||0)>6e4){S.rt=Date.now();await Promise.all(watch().map(loadRace));ch=true}
     }else if(Date.now()-(S.ht||0)>12e4){S.ht=Date.now();await loadHip();ch=true}
     if(Date.now()-(S.set||0)>18e5){S.set=Date.now();await settle()}
     const h0=S.srvh?.at;await server();if(S.srvh?.at!==h0)ch=true;

@@ -1,7 +1,7 @@
 // Robot Flair : tourne sur GitHub, jour et nuit. Aucune dépendance.
 import fs from "node:fs";import zlib from "node:zlib";
 const src=fs.readFileSync("index.html","utf8"),part=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw Error("repère absent : "+a);return src.slice(i,j)};
-const E=new Function(part("const LG={","/* ---------- PROTECTION")+part("const arr=c","/*</HIP>*/")+";return{CB,combos,LG,BIG,GR,grp,analyseMatch,best,picks,arr,has,feats,soft,dot,kind,ter,runs,hn,dayN,rankRace,NF,DEF}")();
+const E=new Function(part("const LG={","/* ---------- PROTECTION")+part("const arr=c","/*</HIP>*/")+";return{CB,combos,LG,BIG,GR,grp,analyseMatch,best,picks,arr,has,feats,soft,dot,kind,ter,runs,hn,dayN,rankRace,plays,plc,NF,DEF}")();
 const D=process.env.DATA||"data",KEY=(process.env.ODDS_KEY||"").trim(),T0=Date.now(),MAX=+(process.env.MAX_MIN||35)*6e4,DAYS=+(process.env.DAYS||365);fs.mkdirSync(D,{recursive:true});
 const rd=(f,d)=>{try{return JSON.parse(fs.readFileSync(D+"/"+f,"utf8"))}catch{return d}},wr=(f,o)=>fs.writeFileSync(D+"/"+f,JSON.stringify(o));
 const pdate=t=>new Date(t).toLocaleDateString("fr-FR",{timeZone:"Europe/Paris",day:"2-digit",month:"2-digit",year:"numeric"}).replace(/\D/g,"");
@@ -58,15 +58,22 @@ function train(){const{X,st}=prep(),ty={};
   if(Object.keys(ty).length)wr("model.json",{ty,j:keep(st.j),t:keep(st.t),g:st.g,n:A.R.length,days:A.days.length,at:Date.now()})}
 
 /* ---------- Courses du jour ---------- */
-async function today(){const M=rd("model.json",null),H=rd("hip.json",{J:[]}),J=H.J,now=Date.now(),d=pdate(now),p=await pmu(d);
+async function today(){const Y=rd("place.json",{J:[],n:0,w:0,g:0}),M=rd("model.json",null),H=rd("hip.json",{J:[]}),J=H.J,now=Date.now(),d=pdate(now),p=await pmu(d);
   for(const r of(p?.programme?.reunions||[]).filter(FR))for(const c of r.courses||[]){const R=c.numReunion||r.numOfficiel,q=E.has(c,"QUINTE_PLUS"),id=d+R+"-"+c.numOrdre,dt=c.heureDepart-now;if(dt<12e4||dt>42*6e4)continue;
-    try{const u=`${d}/R${R}/C${c.numOrdre}/`,[P,b]=await Promise.all([pmu(u+"participants"),pmu(u+"performances-detaillees/pretty").catch(()=>null)]),k=E.runs(b),a=E.rankRace((P?.participants||[]).map(p=>({...p,k:k[p.numPmu]})),{...c,h:E.hn(r.hippodrome?.libelleLong)},M);if(!a?.odds)continue;const base={d,R,C:c.numOrdre,t:c.heureDepart,lab:c.libelle};
+    try{const u=`${d}/R${R}/C${c.numOrdre}/`,[P,b,rp]=await Promise.all([pmu(u+"participants"),pmu(u+"performances-detaillees/pretty").catch(()=>null),pmu(u+"rapports/E_SIMPLE_PLACE").catch(()=>null)]),k=E.runs(b),a=E.rankRace((P?.participants||[]).map(p=>({...p,k:k[p.numPmu]})),{...c,h:E.hn(r.hippodrome?.libelleLong)},M);if(!a?.odds)continue;const base={d,R,C:c.numOrdre,t:c.heureDepart,lab:c.libelle};
+      // simple placé conseillé dans chaque course, avec les cotes vues avant le départ : le dernier passage compte
+      const v=E.plays(a,E.plc(rp)).find(o=>o.k==="val");if(v){Y.J=Y.J.filter(x=>x.id!==id);Y.J.push({id,d,R,C:c.numOrdre,t:c.heureDepart,s:now,n:v.x.n,p:+v.p.toFixed(3),c:v.x.pc})}
       if(q){const i=J.findIndex(x=>x.id===id),o={id,k:"hip",...base,pick:a.top[0].n+" "+a.top[0].nom,n:a.top[0].n,sel:a.top.map(x=>x.n),c:a.top[0].od};i<0?J.push(o):J[i].r===undefined&&(J[i]=o)}
       if(a.win)for(const x of a.L)if(x.od&&x.p*x.od>1&&x.od<=20&&!J.some(y=>y.id===id+"v"+x.n))J.push({id:id+"v"+x.n,k:"hipv",...base,pick:x.n+" "+x.nom,n:x.n,sel:[x.n],c:x.od})}catch(e){console.log("course",id,e.message)}}
   const w=J.filter(x=>x.r===undefined&&now>x.t+36e5),by={};for(const x of w)(by[`${x.d}/R${x.R}/C${x.C}`]||=[]).push(x);
   for(const u in by)try{const P=(await pmu(u+"/participants"))?.participants||[],o=P.filter(x=>x.ordreArrivee).sort((a,b)=>a.ordreArrivee-b.ordreArrivee).map(x=>x.numPmu);if(o.length<3)continue;
     for(const x of by[u]){const h=P.find(y=>y.numPmu===x.n);x.res=o.slice(0,5).join("-");if(x.k==="hip"){x.q=o.slice(0,5).filter(n=>x.sel.slice(0,5).includes(n)).length;x.t3=o.slice(0,3).every(n=>x.sel.slice(0,3).includes(n))}x.r=!h||h.statut!=="PARTANT"?0:h.ordreArrivee===1?(h.dernierRapportDirect?.rapport||x.c)-1:-1}}catch(e){console.log("arrivée",u,e.message)}
-  wr("hip.json",{at:Date.now(),J:J.slice(-900)});console.log("hippique : journal",J.length)}
+  // résultat du simple placé : rapport internet payé par le PMU, remboursé si le cheval n'a pas couru
+  for(const x of Y.J.filter(x=>x.r===undefined&&now>x.t+36e5))try{const u=`${x.d}/R${x.R}/C${x.C}/`,Q=(await pmu(u+"rapports-definitifs?specialisation=INTERNET"))?.find(z=>z.typePari==="E_SIMPLE_PLACE");
+    if(!Q){if(now-x.t>2*864e5)x.r=null;continue}const h=(await pmu(u+"participants"))?.participants?.find(z=>z.numPmu===x.n);if(Q.rembourse||h?.statut!=="PARTANT"){x.r=null;continue}
+    x.r=(Q.rapports.find(z=>z.combinaison===String(x.n))?.dividendePourUnEuro||0)/100;Y.n++;if(x.r>0)Y.w++;Y.g=+(Y.g+x.r).toFixed(2)}catch(e){console.log("placé",x.id,e.message)}
+  Y.J=Y.J.slice(-3000);wr("place.json",Y);console.log("simple placé :",Y.n,"courses,",Y.n?(Y.g/Y.n*100).toFixed(1)+" € pour 100 €":"-");
+  wr("hip.json",{at:Date.now(),pl:{n:Y.n,w:Y.w,g:Y.g},J:J.slice(-900)});console.log("hippique : journal",J.length)}
 
 /* ---------- Sports ---------- */
 const b64=b=>Buffer.from(b).toString("base64"),ky=async u=>crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",new TextEncoder().encode(KEY)),"AES-GCM",false,u);
